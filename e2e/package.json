@@ -9,7 +9,8 @@
     "test": "playwright test",
     "report": "playwright show-report",
     "screenshots": "node scripts/screenshots.js",
-    "db-schema": "node scripts/db-schema.js"
+    "db-schema": "node scripts/db-schema.js",
+    "icon": "node scripts/icon.js"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1"

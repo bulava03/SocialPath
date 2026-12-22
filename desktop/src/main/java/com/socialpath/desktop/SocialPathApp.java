@@ -15,7 +15,9 @@ import javafx.scene.image.Image;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 /** The application: puts the parts together and opens the window. */
 public class SocialPathApp extends Application {
@@ -37,7 +39,7 @@ public class SocialPathApp extends Application {
         scene.getStylesheets().add(Objects.requireNonNull(SocialPathApp.class.getResource("app.css")).toExternalForm());
 
         stage.setTitle("SocialPath");
-        stage.getIcons().add(new Image(Objects.requireNonNull(SocialPathApp.class.getResourceAsStream("icon.png"))));
+        stage.getIcons().addAll(icons());
         stage.setMinWidth(480);
         stage.setMinHeight(520);
         stage.setScene(scene);
@@ -48,6 +50,15 @@ public class SocialPathApp extends Application {
         });
         window.open();
         stage.show();
+    }
+
+    /**
+     * The window's icon in several sizes; the system takes the one it needs.
+     * @return the pictures
+     */
+    public static List<Image> icons() {
+        return IntStream.of(16, 32, 48, 256).mapToObj(size -> new Image(Objects.requireNonNull(
+                SocialPathApp.class.getResourceAsStream("icon-" + size + ".png")))).toList();
     }
 
     @Override

@@ -65,6 +65,8 @@ class Program extends Part implements AutoCloseable {
             scene.getStylesheets().add(Objects.requireNonNull(SocialPathApp.class.getResource("app.css"))
                     .toExternalForm());
             Stage stage = new Stage();
+            stage.getIcons().addAll(SocialPathApp.icons());
+            stage.setTitle("SocialPath");
             stage.setScene(scene);
             window.open();
             stage.show();

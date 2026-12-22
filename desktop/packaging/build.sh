@@ -21,7 +21,7 @@ case "$(uname -s)" in
         # versions up to 60; with a newer one videos open in another player.
         needs="libgtk-3-0t64 | libgtk-3-0, libgl1, libasound2t64 | libasound2"
         needs="$needs, libavformat60 | libavformat59 | libavformat58 | ffmpeg"
-        set -- "$@" --type deb --icon src/main/resources/com/socialpath/desktop/icon.png \
+        set -- "$@" --type deb --icon src/main/resources/com/socialpath/desktop/icon-256.png \
             --linux-package-name socialpath --linux-shortcut --linux-menu-group Network \
             --resource-dir packaging/linux \
             --linux-package-deps "$needs"
