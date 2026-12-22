@@ -21,7 +21,7 @@ yourself. A theme chosen in one version is there in the other.
 | ![Group page](docs/screenshots/group.png) | ![Another user's page](docs/screenshots/friend-request.png) |
 | **Active sessions** | **Phone confirmation on sign-up** |
 | ![Security page, sessions tab](docs/screenshots/security-sessions.png) | ![Phone confirmation](docs/screenshots/phone-confirmation.png) |
-| **Choosing a theme** | **Desktop version in the Forest theme** |
+| **Choosing a theme** | **Desktop version in the Ocean theme** |
 | ![Appearance tab in the Dark theme](docs/screenshots/themes.png) | ![Desktop program](docs/screenshots/desktop.png) |
 
 ## Tech stack
