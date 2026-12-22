@@ -1,0 +1,336 @@
+/* The Security page's appearance tab. Each theme is shown by a small page
+   painted with its own colours: they are in the picture's style attribute. */
+.security-page-wide {
+    max-width: 760px;
+}
+
+.theme-device {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 18px;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-sunken);
+    cursor: pointer;
+}
+
+.theme-device input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--brand);
+}
+
+.theme-device strong,
+.theme-device .form-hint {
+    display: block;
+}
+
+.theme-device strong {
+    font-size: 14px;
+}
+
+.theme-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(130px, 28%), 1fr));
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.theme-choice {
+    display: block;
+    padding: 6px;
+    border: 2px solid var(--line);
+    border-radius: 15px;
+    background-color: var(--field);
+    cursor: pointer;
+    transition: border-color 0.15s;
+}
+
+.theme-choice:hover {
+    border-color: var(--field-line-hover);
+}
+
+.theme-choice:has(input:checked) {
+    border-color: var(--brand);
+}
+
+.theme-choice:has(input:focus-visible) {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.theme-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 4px 6px 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.theme-name input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    outline: none;
+    accent-color: var(--brand);
+}
+
+/* ---------- the small page ---------- */
+
+.theme-picture {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    height: 104px;
+    overflow: hidden;
+    border-radius: 9px;
+    background-color: var(--page-color);
+}
+
+.theme-picture::before,
+.theme-picture::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+}
+
+.theme-picture::before {
+    background: var(--page-image) center / cover no-repeat;
+    filter: var(--page-filter);
+}
+
+.theme-picture::after {
+    background: var(--page-shade);
+}
+
+.theme-picture span {
+    position: absolute;
+}
+
+.theme-bar,
+.theme-side,
+.theme-post {
+    border-radius: min(var(--radius), 6px);
+}
+
+.theme-bar {
+    inset: 7px 7px auto;
+    height: 15px;
+    background: linear-gradient(100deg, var(--header-from), var(--header-to));
+}
+
+.theme-bar span {
+    left: 6px;
+    top: 5px;
+    width: 26px;
+    height: 5px;
+    border-radius: 3px;
+    background-color: var(--header-ink);
+}
+
+.theme-side {
+    left: 7px;
+    top: 28px;
+    bottom: 7px;
+    width: 27%;
+    background-color: var(--surface-strong);
+}
+
+.theme-side .theme-face {
+    left: calc(50% - 9px);
+    top: 8px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background-color: var(--brand);
+}
+
+.theme-post {
+    left: calc(27% + 13px);
+    right: 7px;
+    top: 28px;
+    bottom: 7px;
+    background-color: var(--surface-strong);
+}
+
+.theme-line {
+    left: 9px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--text-muted);
+}
+
+.theme-line-title {
+    background-color: var(--text);
+}
+
+.theme-side .theme-line {
+    left: 20%;
+    right: 20%;
+    top: 34px;
+}
+
+.theme-post .theme-button {
+    right: 9px;
+    bottom: 9px;
+    width: 30px;
+    height: 11px;
+    border-radius: var(--radius-pill);
+    background-color: var(--brand);
+}
+
+/* ---------- the user's own theme ---------- */
+
+.theme-custom {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 14px 18px;
+    align-items: center;
+    margin-top: 22px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+}
+
+.theme-custom[hidden],
+.theme-custom [hidden] {
+    display: none;
+}
+
+.theme-custom h2,
+.theme-custom .theme-whole {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.theme-custom h2 {
+    font-size: 19px;
+}
+
+.theme-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* Radio buttons drawn as buttons and as colour dots. */
+.theme-option,
+.theme-dot {
+    position: relative;
+    cursor: pointer;
+}
+
+.theme-option input,
+.theme-dot input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.theme-option span {
+    display: block;
+    padding: 10px 18px;
+    border: 2px solid var(--line);
+    border-radius: var(--radius-sm);
+    background-color: var(--field);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.theme-dot span {
+    display: block;
+    width: 32px;
+    height: 32px;
+    margin: 6px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--field-line);
+}
+
+.theme-option input:checked + span {
+    border-color: var(--brand);
+}
+
+.theme-dot input:checked + span {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+}
+
+.theme-option input:focus-visible + span,
+.theme-dot input:focus-visible + span {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+}
+
+.theme-any {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 6px;
+    font-size: 14px;
+}
+
+.theme-any input {
+    width: 44px;
+    height: 36px;
+    padding: 2px;
+    border: 1px solid var(--field-line);
+    border-radius: 8px;
+    background-color: var(--field);
+    cursor: pointer;
+}
+
+.theme-range {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+}
+
+.theme-range input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--brand);
+}
+
+.theme-range output {
+    width: 52px;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.theme-photo {
+    max-width: 100%;
+    font-size: 14px;
+}
+
+.theme-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
+}
+
+@media (max-width: 600px) {
+    .theme-custom {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .theme-custom .name:not(:first-of-type) {
+        margin-top: 8px;
+    }
+}

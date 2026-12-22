@@ -112,7 +112,7 @@ button.leftFrameButton:hover {
 #leaveButton {
     background-color: transparent;
     color: var(--danger);
-    box-shadow: inset 0 0 0 1px rgba(201, 48, 44, 0.35);
+    box-shadow: inset 0 0 0 1px var(--danger-line);
 }
 
 #submitRemove:hover,
@@ -120,7 +120,7 @@ button.leftFrameButton:hover {
 #submitReject:hover,
 #leaveButton:hover {
     background-color: var(--danger);
-    color: var(--text-on-brand);
+    color: var(--text-on-danger);
     box-shadow: var(--glow-danger);
 }
 

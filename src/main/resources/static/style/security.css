@@ -1,6 +1,6 @@
-/* The Security page: one card with four tabs (forms.css .form-tabs) - the
-   password form, the phone number, the email address and the list of
-   active sessions. Each tab is a link to its own address. */
+/* The Security page: one card with five tabs (forms.css .form-tabs) - the
+   password form, the phone number, the email address, the list of active
+   sessions and the themes (appearance.css). Each tab is a link to its own address. */
 .security-page {
     width: 100%;
     max-width: 640px;
@@ -91,7 +91,7 @@
     padding: 14px 16px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background-color: #ffffff;
+    background-color: var(--field);
 }
 
 .session-current {

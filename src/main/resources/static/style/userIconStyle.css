@@ -14,7 +14,7 @@
 }
 
 .usericon-button:focus-visible {
-    outline: 2px solid #ffffff;
+    outline: 2px solid var(--header-ink);
     outline-offset: 2px;
 }
 
@@ -24,7 +24,7 @@
     width: 40px;
     border-radius: 50%;
     object-fit: cover;
-    border: 2px solid rgba(255, 255, 255, 0.85);
+    border: 2px solid var(--header-ink);
     transition: border-color 0.15s, transform 0.15s;
 }
 
@@ -34,7 +34,6 @@
 
 /* Highlight the avatar while the menu is open. */
 .userIcon:has(+ #dropdown:popover-open) #usericon {
-    border-color: #ffffff;
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
 }
 

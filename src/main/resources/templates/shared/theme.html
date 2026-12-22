@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- The viewer's theme, after the page's own stylesheets: it replaces the
+     values of layout.css. Nothing for Classic. -->
+<th:block th:fragment="style" th:with="theme=${@pageTheme.current()}">
+    <style id="page-theme" th:if="${theme != null}" th:media="${theme.media}" th:utext="${theme.css}"></style>
+</th:block>
+</html>

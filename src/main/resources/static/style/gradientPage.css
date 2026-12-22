@@ -1,15 +1,23 @@
 /* The background picture, slightly darkened so the panels in front of it
    stay easy to read. Fixed: the page scrolls over it. */
 body {
-    background-color: #5d7486;
+    background-color: var(--page-color);
 }
 
-body::before {
+body::before,
+body::after {
     content: "";
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: url('/pictures/index.jpg') center / cover no-repeat;
-    filter: brightness(0.82);
+}
+
+body::before {
+    background: var(--page-image) center / cover no-repeat;
+    filter: var(--page-filter);
+}
+
+body::after {
+    background: var(--page-shade);
 }

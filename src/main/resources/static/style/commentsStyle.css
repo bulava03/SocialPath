@@ -15,7 +15,7 @@
     margin-bottom: 16px;
     padding: 18px 20px 14px 74px;
     background: var(--surface-strong);
-    border: 1px solid rgba(255, 255, 255, 0.6);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
 }
@@ -37,7 +37,7 @@
     height: 40px;
     border-radius: 50%;
     object-fit: cover;
-    box-shadow: 0 0 0 2px #ffffff;
+    box-shadow: 0 0 0 2px var(--ring);
 }
 
 #publications > .comment > .avatar-link .commentImage {
@@ -176,7 +176,8 @@
 .reply-btn:disabled,
 .delete-btn:disabled {
     background: transparent;
-    color: #b0b0b0;
+    color: var(--text-muted);
+    opacity: 0.6;
     cursor: not-allowed;
 }
 
@@ -283,7 +284,7 @@
 .feed-more {
     padding: 15px 0;
     text-align: center;
-    color: #ffffff;
+    color: var(--page-ink);
 }
 
 .feed-more button {

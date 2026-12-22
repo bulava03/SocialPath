@@ -2,6 +2,7 @@ package com.socialpath.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import com.socialpath.entity.User;
+import com.socialpath.entity.UserTheme;
 import com.socialpath.dto.response.GroupSearchResult;
 import com.socialpath.dto.response.UserSearchResult;
 import com.socialpath.dto.request.DateOfBirthInput;
@@ -9,6 +10,7 @@ import com.socialpath.dto.request.RegistrationForm;
 import com.socialpath.dto.request.UserUpdate;
 import com.socialpath.repository.GroupRepository;
 import com.socialpath.repository.UserRepository;
+import com.socialpath.repository.UserThemeRepository;
 import com.socialpath.validation.DateOfBirthResolver;
 import com.socialpath.validation.ValidationResult;
 import com.socialpath.validation.PhoneNumbers;
@@ -35,6 +37,7 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final GroupRepository groupRepository;
+    private final UserThemeRepository themeRepository;
     private final Validator validator;
     private final PasswordEncoder passwordEncoder;
     private final CountryService countryService;
@@ -109,9 +112,11 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public void addUser(User user) {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         userRepository.save(user);
+        themeRepository.save(new UserTheme(user.getLogin()));
     }
 
     @Override
