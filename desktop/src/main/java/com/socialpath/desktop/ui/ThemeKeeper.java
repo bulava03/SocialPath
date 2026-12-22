@@ -1,9 +1,10 @@
 package com.socialpath.desktop.ui;
 
 import com.socialpath.desktop.model.Themes;
-import com.socialpath.desktop.settings.DeviceTheme;
 import com.socialpath.desktop.settings.SavedTheme;
 import javafx.scene.image.Image;
+
+import java.util.function.BooleanSupplier;
 
 /** Keeps the window in the theme of whoever is signed in; Classic while nobody is. */
 class ThemeKeeper {
@@ -11,11 +12,13 @@ class ThemeKeeper {
     private final ThemePainter painter;
     private final BackgroundTasks tasks;
     private final SavedTheme saved;
+    private final BooleanSupplier device;
     private Session session;
     private Themes themes;
     private boolean deviceIsDark;
 
-    ThemeKeeper(ThemePainter painter, BackgroundTasks tasks, SavedTheme saved) {
+    ThemeKeeper(ThemePainter painter, BackgroundTasks tasks, SavedTheme saved, BooleanSupplier device) {
+        this.device = device;
         this.saved = saved;
         this.painter = painter;
         this.tasks = tasks;
@@ -75,7 +78,7 @@ class ThemeKeeper {
         if (themes == null || !themes.followDevice()) {
             return;
         }
-        tasks.run(DeviceTheme::isDark, dark -> {
+        tasks.run(device::getAsBoolean, dark -> {
             if (dark != deviceIsDark) {
                 deviceIsDark = dark;
                 restore();

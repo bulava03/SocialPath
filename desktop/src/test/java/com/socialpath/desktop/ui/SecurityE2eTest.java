@@ -72,4 +72,27 @@ class SecurityE2eTest extends EndToEndTest {
         program.sees("The number is confirmed.");
         program.sees("%s-%s-%s".formatted(phone.substring(0, 3), phone.substring(3, 6), phone.substring(6)));
     }
+
+    @Test
+    void aNewAddress_IsConfirmedByItsLink_AndThenSignsIn() {
+        String address = unique("new") + "@example.com";
+        Someone anna = someone();
+        Program program = program(anna);
+        program.menu("Personal information");
+        program.type("Email", address);
+        program.click("Save");
+        program.sees("Not confirmed");
+        program.sees(address);
+
+        openLinkFor(address);
+        program.click("I have opened the link");
+        program.doesNotSee("Not confirmed");
+        program.sees("Confirmed");
+
+        program.menu("Log out");
+        program.type("Login or phone number", address);
+        program.type("Password", PASSWORD);
+        program.click("Sign in");
+        program.sees(anna.name());
+    }
 }

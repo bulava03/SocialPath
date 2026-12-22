@@ -1,7 +1,10 @@
 package com.socialpath.desktop.ui;
 
+import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -78,6 +81,27 @@ class PeopleE2eTest extends EndToEndTest {
         program.click("Save");
         program.sees("14.02.1998");
         program.sees("Springfield");
+    }
+
+    @Test
+    void anAvatar_IsShownOnThePageAndInTheHeader_AndCanBeRemoved() throws IOException {
+        File photo = photo(Color.CRIMSON);
+        Someone anna = someone();
+        Program program = program(anna);
+        program.menu("Personal information");
+        program.use(AvatarPicker.class, picker -> picker.use(photo));
+        program.click("Save");
+        // The header, the card and the new post form.
+        Part.await("three avatars", () -> program.avatars(Color.CRIMSON) == 3 ? true : null);
+        close(program);
+
+        Program again = program(anna);
+        Part.await("three avatars", () -> again.avatars(Color.CRIMSON) == 3 ? true : null);
+        again.menu("Personal information");
+        again.click("Remove");
+        again.click("Save");
+        again.sees("No posts yet.");
+        Part.await("no avatars", () -> again.avatars(Color.CRIMSON) == 0 ? true : null);
     }
 
     @Test

@@ -1,15 +1,13 @@
 package com.socialpath.desktop.ui;
 
+import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
 
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import javax.imageio.ImageIO;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -17,17 +15,6 @@ class FeedE2eTest extends EndToEndTest {
 
     /** The browser tests' videos. */
     private static final Path FIXTURES = Path.of("..", "e2e", "fixtures");
-
-    private File photo() throws IOException {
-        BufferedImage image = new BufferedImage(640, 400, BufferedImage.TYPE_INT_RGB);
-        Graphics2D graphics = image.createGraphics();
-        graphics.setColor(Color.ORANGE);
-        graphics.fillRect(0, 0, 640, 400);
-        graphics.dispose();
-        File file = folder.resolve("photo.png").toFile();
-        ImageIO.write(image, "png", file);
-        return file;
-    }
 
     @Test
     void theOwner_Publishes_Replies_AndDeletes() {
@@ -51,7 +38,7 @@ class FeedE2eTest extends EndToEndTest {
 
     @Test
     void aPhoto_IsPublishedAndShown() throws IOException {
-        File photo = photo();
+        File photo = photo(Color.ORANGE);
         Program program = program(someone());
         program.use(Composer.class, composer -> composer.add(List.of(photo)));
         program.type("What's new?", "With a photo");
@@ -131,7 +118,7 @@ class FeedE2eTest extends EndToEndTest {
     void aNewPostBySomeoneElse_AppearsByItself() {
         Someone anna = someone();
         Someone bob = someone();
-        long group = anna.groups().create(java.util.Map.of("name", letters())).id();
+        long group = anna.groups().create(Map.of("name", letters())).id();
         bob.groups().join(group);
         Program program = program(bob);
         program.click("Groups");

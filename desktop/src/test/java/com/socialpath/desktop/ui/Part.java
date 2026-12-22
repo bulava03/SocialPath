@@ -8,8 +8,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.paint.Color;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -133,6 +135,28 @@ class Part {
      */
     long count(String text) {
         return Program.onScreen(() -> all(Node.class).stream().filter(node -> text.equals(textOf(node))).count());
+    }
+
+    /**
+     * How many avatars here are pictures of one color.
+     * @param color the color
+     * @return the number
+     */
+    long avatars(Color color) {
+        return Program.onScreen(() -> all(Avatar.class).stream().flatMap(Part::inside)
+                .filter(node -> node instanceof CoverImage cover && isOf(cover.getImage(), color)).count());
+    }
+
+    /**
+     * Whether the middle of a picture has a color, or nearly: saving as JPEG changes it a little.
+     * @param image the picture
+     * @param color the color
+     * @return true when it has
+     */
+    static boolean isOf(Image image, Color color) {
+        Color middle = image.getPixelReader().getColor((int) image.getWidth() / 2, (int) image.getHeight() / 2);
+        return Math.abs(middle.getRed() - color.getRed()) + Math.abs(middle.getGreen() - color.getGreen())
+                + Math.abs(middle.getBlue() - color.getBlue()) < 0.1;
     }
 
     void click(String text) {
