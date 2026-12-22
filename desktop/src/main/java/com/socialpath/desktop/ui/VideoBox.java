@@ -58,7 +58,8 @@ class VideoBox extends VBox {
         }
         try {
             player = new MediaPlayer(new Media(file.toUri().toString()));
-        } catch (MediaException e) {
+        } catch (MediaException | LinkageError e) {
+            // LinkageError: the system lacks a library the player needs.
             offerOtherPlayer(file);
             return;
         }

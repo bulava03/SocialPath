@@ -17,11 +17,14 @@ case "$(uname -s)" in
         ;;
     *)
         # JavaFX unpacks its libraries at run time, so jpackage does not see
-        # that they need GTK, and the video player also needs a decoder.
+        # what they need: GTK, sound and, for videos, FFmpeg. JavaFX knows its
+        # versions up to 60; with a newer one videos open in another player.
+        needs="libgtk-3-0t64 | libgtk-3-0, libgl1, libasound2t64 | libasound2"
+        needs="$needs, libavformat60 | libavformat59 | libavformat58 | ffmpeg"
         set -- "$@" --type deb --icon src/main/resources/com/socialpath/desktop/icon.png \
             --linux-package-name socialpath --linux-shortcut --linux-menu-group Network \
             --resource-dir packaging/linux \
-            --linux-package-deps "libgtk-3-0, libgl1, libavcodec-extra | libavcodec60 | libavcodec59 | libavcodec58"
+            --linux-package-deps "$needs"
         ;;
 esac
 "${JAVA_HOME:+$JAVA_HOME/bin/}jpackage" @packaging/options.txt "$@"
