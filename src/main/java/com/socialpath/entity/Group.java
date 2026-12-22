@@ -108,4 +108,18 @@ public class Group {
     public boolean isModerator(String login) {
         return isOwner(login) || isAdmin(login);
     }
+
+    /**
+     * Who may remove whom: the owner anyone but themselves, admins only
+     * plain members.
+     * @param actor the login of who removes
+     * @param target the login of who is removed
+     * @return true when it is allowed
+     */
+    public boolean mayRemoveMember(String actor, String target) {
+        if (isOwner(target)) {
+            return false;
+        }
+        return isOwner(actor) || isAdmin(actor) && !isAdmin(target);
+    }
 }

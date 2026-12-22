@@ -12,12 +12,15 @@ import com.socialpath.security.JwtTokenFilter;
 import com.socialpath.security.JwtTokenProvider;
 import com.socialpath.security.SecurityUser;
 import com.socialpath.service.CommentsService;
+import com.socialpath.service.GroupService;
 import com.socialpath.service.SearchService;
 import com.socialpath.service.SessionService;
 import com.socialpath.service.UserService;
 import com.socialpath.web.rest.api.AuthApiController;
 import com.socialpath.web.rest.api.FeedApiController;
+import com.socialpath.web.rest.api.GroupApiController;
 import com.socialpath.web.rest.api.PeopleApiController;
+import com.socialpath.web.rest.api.PostApiController;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +31,7 @@ import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.GenericWebApplicationContext;
@@ -53,6 +57,7 @@ abstract class ApiTestSupport {
     protected SessionService sessionService;
     protected CommentsService commentsService;
     protected SearchService searchService;
+    protected GroupService groupService;
     protected JwtTokenProvider tokens;
     protected GenericWebApplicationContext context;
     protected MockMvc mvc;
@@ -69,6 +74,7 @@ abstract class ApiTestSupport {
         sessionService = mock(SessionService.class);
         commentsService = mock(CommentsService.class);
         searchService = mock(SearchService.class);
+        groupService = mock(GroupService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         UserDetailsService users = mock(UserDetailsService.class);
         tokens = new JwtTokenProvider(users, SECRET, "token");
@@ -85,6 +91,7 @@ abstract class ApiTestSupport {
         context.registerBean(UserService.class, () -> userService);
         context.registerBean(SessionService.class, () -> sessionService);
         context.registerBean(CommentsService.class, () -> commentsService);
+        context.registerBean(GroupService.class, () -> groupService);
         context.registerBean(SearchService.class, () -> searchService);
         context.registerBean(PasswordEncoder.class, () -> passwordEncoder);
         context.registerBean(JwtTokenProvider.class, () -> tokens);
@@ -92,7 +99,7 @@ abstract class ApiTestSupport {
         new AnnotatedBeanDefinitionReader(context).register(WebConfig.class, SecurityConfig.class, JwtTokenFilter.class,
                 JwtAuthenticationEntryPoint.class, CredentialsCheck.class, RestExceptionHandler.class,
                 AuthApiController.class, FeedApiController.class,
-                PeopleApiController.class);
+                PeopleApiController.class, PostApiController.class, GroupApiController.class);
         context.refresh();
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(context.getBean("springSecurityFilterChain", Filter.class))
@@ -124,7 +131,7 @@ abstract class ApiTestSupport {
         return "{\"login\":\"" + login + "\",\"password\":\"" + password + "\"}";
     }
 
-    protected MockHttpServletRequestBuilder signedIn(MockHttpServletRequestBuilder request) {
+    protected <B extends AbstractMockHttpServletRequestBuilder<B>> B signedIn(B request) {
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.createToken(session));
     }
 

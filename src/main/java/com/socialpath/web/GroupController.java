@@ -96,14 +96,7 @@ public class GroupController {
         String login = me.getLogin();
         Group group = groupService.getGroup(request.getGroupId());
 
-        boolean actorIsOwner = group.isOwner(login);
-        boolean actorIsAdmin = group.isAdmin(login);
-        boolean targetIsAdmin = group.isAdmin(request.getUserId()) || group.isOwner(request.getUserId());
-
-        // The owner can remove anyone but themselves; admins can remove plain members.
-        if (group.isOwner(request.getUserId())
-                || (!actorIsOwner && !actorIsAdmin)
-                || (!actorIsOwner && targetIsAdmin)) {
+        if (!group.mayRemoveMember(login, request.getUserId())) {
             throw new ForbiddenOperationException("Not allowed to remove this member");
         }
 
