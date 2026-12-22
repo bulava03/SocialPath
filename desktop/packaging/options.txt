@@ -1,0 +1,8 @@
+# What jpackage is told on every system; paths are from desktop/.
+--name SocialPath
+--vendor SocialPath
+--description "Desktop client for SocialPath"
+--input target/app
+--main-class com.socialpath.desktop.Launcher
+--add-modules java.se,jdk.unsupported,jdk.crypto.ec
+--dest target/installer

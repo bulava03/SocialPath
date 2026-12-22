@@ -26,6 +26,93 @@ jobs:
       - name: Build and test
         run: ./mvnw --batch-mode verify
 
+  # The desktop client on every system it is made for: tests, the installer,
+  # and a start of the installed program. The installers and pictures of the
+  # started program can be downloaded from the page of the run.
+  desktop:
+    name: desktop (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-2022, file: msi }
+          # The oldest Ubuntu available, so that the package suits newer systems too.
+          - { name: Linux, os: ubuntu-22.04, file: deb }
+          - { name: macOS-Apple-silicon, os: macos-15, file: dmg }
+          - { name: macOS-Intel, os: macos-15-intel, file: dmg }
+    env:
+      # The address built into the program; without the variable, a server on the same computer.
+      SERVER: ${{ vars.SOCIALPATH_SERVER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Test and build the installer (Windows)
+        if: runner.os == 'Windows'
+        run: ./desktop/packaging/build.ps1 -Type msi -Server $env:SERVER
+
+      - name: Test and build the installer (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: ./desktop/packaging/build.sh "$SERVER"
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SocialPath-${{ matrix.name }}
+          path: desktop/target/installer/*.${{ matrix.file }}
+          if-no-files-found: error
+
+      - name: Install and start (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          $msi = Get-Item desktop/target/installer/*.msi
+          $install = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "msiexec: $($install.ExitCode)" }
+          Start-Process "$env:LOCALAPPDATA/SocialPath/SocialPath.exe"
+          Start-Sleep 20
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $size.Width, $size.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD/started.png")
+          if (-not (Get-Process SocialPath | Where-Object MainWindowTitle -eq 'SocialPath')) { throw 'No window' }
+
+      - name: Install and start (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./desktop/target/installer/*.deb xvfb xdotool imagemagick
+          xvfb-run -s '-screen 0 1280x900x24' bash -ec '
+            /opt/socialpath/bin/SocialPath &
+            sleep 20
+            import -window root started.png
+            xdotool search --name "^SocialPath$"'
+
+      - name: Install and start (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -mountpoint /tmp/socialpath desktop/target/installer/*.dmg
+          cp -R /tmp/socialpath/SocialPath.app /Applications
+          open /Applications/SocialPath.app
+          sleep 20
+          screencapture -x started.png
+          pgrep -f /Applications/SocialPath.app/Contents/MacOS/SocialPath
+
+      - name: Upload the picture of the started program
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: started-${{ matrix.name }}
+          path: started.png
+          retention-days: 7
+
   # Browser tests against the full stack (app + MySQL) in the same e2e
   # setup as locally: templates, scripts and the cookie login are covered
   # only here.

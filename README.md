@@ -133,14 +133,33 @@ Requests with files are `multipart/form-data`, the others JSON. Errors are
 ## Desktop client
 
 `desktop/` is a separate Maven project: a JavaFX program that works through
-the REST API. It is at an early stage: so far it connects to a server and
-remembers its address. Plain `http://` is accepted only for a server on the
-same computer.
+the REST API and does what the site does: feeds with nested replies, photos
+and videos, friends, groups, search, the profile and security settings.
+
+The server's address is built into the program: `http://localhost:8080`
+unless `-Dsocialpath.server=https://...` is given to Maven. The
+`SOCIALPATH_SERVER` environment variable replaces it at run time. Plain
+`http://` is accepted only for a server on the same computer. The session is
+kept between starts; on Windows its token is encrypted for the current
+Windows user.
 
 ```bash
 ./mvnw -f desktop/pom.xml javafx:run   # needs JDK 21 and a running server
 ./mvnw -f desktop/pom.xml test
 ```
+
+Installers carry their own Java runtime, and each is built on its own system:
+
+| System | Command | Result |
+|---|---|---|
+| Windows | `desktop/packaging/build.ps1 -Server https://...` | `.msi` (`-Type app-image` makes a folder that runs without installing) |
+| Linux (Debian, Ubuntu) | `desktop/packaging/build.sh https://...` | `.deb` |
+| macOS | `desktop/packaging/build.sh https://...` | `.dmg` |
+
+CI builds all of them, installs and starts each one, and attaches the
+installers to the run; the server's address there comes from the
+`SOCIALPATH_SERVER` repository variable. The installers are not signed, so
+Windows and macOS warn about an unknown developer at the first start.
 
 ## Database
 
