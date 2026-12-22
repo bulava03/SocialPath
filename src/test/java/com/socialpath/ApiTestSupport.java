@@ -1,0 +1,135 @@
+package com.socialpath;
+
+import com.socialpath.config.SecurityConfig;
+import com.socialpath.dto.response.PublicationPresentable;
+import com.socialpath.entity.User;
+import com.socialpath.entity.UserSession;
+import com.socialpath.exception.RestExceptionHandler;
+import com.socialpath.security.AuthCookie;
+import com.socialpath.security.CredentialsCheck;
+import com.socialpath.security.JwtAuthenticationEntryPoint;
+import com.socialpath.security.JwtTokenFilter;
+import com.socialpath.security.JwtTokenProvider;
+import com.socialpath.security.SecurityUser;
+import com.socialpath.service.CommentsService;
+import com.socialpath.service.SearchService;
+import com.socialpath.service.SessionService;
+import com.socialpath.service.UserService;
+import com.socialpath.web.rest.api.AuthApiController;
+import com.socialpath.web.rest.api.FeedApiController;
+import com.socialpath.web.rest.api.PeopleApiController;
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.annotation.AnnotatedBeanDefinitionReader;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.support.GenericWebApplicationContext;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/**
+ * What the API tests share: requests pass the real security chain, as a
+ * client's do; only the services and the database behind them are mocked.
+ */
+abstract class ApiTestSupport {
+
+    private static final String SECRET = "test-secret-key-0123456789abcdef0123456789abcdef";
+
+    protected UserService userService;
+    protected SessionService sessionService;
+    protected CommentsService commentsService;
+    protected SearchService searchService;
+    protected JwtTokenProvider tokens;
+    protected GenericWebApplicationContext context;
+    protected MockMvc mvc;
+    protected User anna;
+    protected UserSession session;
+
+    @EnableWebMvc
+    static class WebConfig {
+    }
+
+    @BeforeEach
+    void setUp() {
+        userService = mock(UserService.class);
+        sessionService = mock(SessionService.class);
+        commentsService = mock(CommentsService.class);
+        searchService = mock(SearchService.class);
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        UserDetailsService users = mock(UserDetailsService.class);
+        tokens = new JwtTokenProvider(users, SECRET, "token");
+
+        anna = user("anna");
+        LocalDateTime now = LocalDateTime.now();
+        session = new UserSession("anna", "127.0.0.1", null, null, now, now.plusDays(7));
+        when(passwordEncoder.matches("right", "hash")).thenReturn(true);
+        when(users.loadUserByUsername("anna")).thenReturn(SecurityUser.fromUser(anna));
+        when(sessionService.open("anna", "127.0.0.1", "SocialPathDesktop/1.0")).thenReturn(session);
+        when(sessionService.findActive(session.getId(), "anna")).thenReturn(Optional.of(session));
+
+        context = new GenericWebApplicationContext(new MockServletContext());
+        context.registerBean(UserService.class, () -> userService);
+        context.registerBean(SessionService.class, () -> sessionService);
+        context.registerBean(CommentsService.class, () -> commentsService);
+        context.registerBean(SearchService.class, () -> searchService);
+        context.registerBean(PasswordEncoder.class, () -> passwordEncoder);
+        context.registerBean(JwtTokenProvider.class, () -> tokens);
+        context.registerBean(AuthCookie.class, () -> new AuthCookie(tokens, "token"));
+        new AnnotatedBeanDefinitionReader(context).register(WebConfig.class, SecurityConfig.class, JwtTokenFilter.class,
+                JwtAuthenticationEntryPoint.class, CredentialsCheck.class, RestExceptionHandler.class,
+                AuthApiController.class, FeedApiController.class,
+                PeopleApiController.class);
+        context.refresh();
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class))
+                .build();
+    }
+
+    @AfterEach
+    void close() {
+        context.close();
+    }
+
+    protected User user(String login) {
+        User user = new User();
+        user.setLogin(login);
+        user.setPassword("hash");
+        user.setFirstName("Anna");
+        user.setLastName("Smith");
+        user.setEmail("anna@example.com");
+        when(userService.findByLogin(login)).thenReturn(user);
+        return user;
+    }
+
+    protected static MockHttpServletRequestBuilder login(String body) {
+        return post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body)
+                .header(HttpHeaders.USER_AGENT, "SocialPathDesktop/1.0");
+    }
+
+    protected static String credentials(String login, String password) {
+        return "{\"login\":\"" + login + "\",\"password\":\"" + password + "\"}";
+    }
+
+    protected MockHttpServletRequestBuilder signedIn(MockHttpServletRequestBuilder request) {
+        return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.createToken(session));
+    }
+
+    protected static PublicationPresentable publication(long id, List<PublicationPresentable> replies) {
+        return new PublicationPresentable(id, "anna", "Anna Smith", null, "Text " + id,
+                LocalDateTime.of(2026, 1, 2, 3, 4), List.of(), false, null, replies, 3, 3, null);
+    }
+}

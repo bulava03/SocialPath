@@ -1,39 +1,13 @@
 package com.socialpath;
 
-import com.socialpath.config.SecurityConfig;
 import com.socialpath.dto.response.FeedPage;
 import com.socialpath.dto.response.PublicationPresentable;
 import com.socialpath.dto.response.RepliesPage;
 import com.socialpath.entity.Publication;
 import com.socialpath.entity.User;
-import com.socialpath.entity.UserSession;
-import com.socialpath.exception.RestExceptionHandler;
-import com.socialpath.security.AuthCookie;
-import com.socialpath.security.CredentialsCheck;
-import com.socialpath.security.JwtAuthenticationEntryPoint;
 import com.socialpath.security.JwtTokenFilter;
-import com.socialpath.security.JwtTokenProvider;
-import com.socialpath.security.SecurityUser;
-import com.socialpath.service.CommentsService;
-import com.socialpath.service.SessionService;
-import com.socialpath.service.UserService;
-import com.socialpath.web.rest.api.AuthApiController;
-import com.socialpath.web.rest.api.FeedApiController;
-import jakarta.servlet.Filter;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.AnnotatedBeanDefinitionReader;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockServletContext;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.support.GenericWebApplicationContext;
-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -45,7 +19,6 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -56,93 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * The JSON API as a client sees it: requests pass the real security chain,
- * only the services and the database behind them are mocked.
- */
-class ApiTest {
-
-    private static final String SECRET = "test-secret-key-0123456789abcdef0123456789abcdef";
-
-    private UserService userService;
-    private SessionService sessionService;
-    private CommentsService commentsService;
-    private JwtTokenProvider tokens;
-    private GenericWebApplicationContext context;
-    private MockMvc mvc;
-    private User anna;
-    private UserSession session;
-
-    @EnableWebMvc
-    static class WebConfig {
-    }
-
-    @BeforeEach
-    void setUp() {
-        userService = mock(UserService.class);
-        sessionService = mock(SessionService.class);
-        commentsService = mock(CommentsService.class);
-        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
-        UserDetailsService users = mock(UserDetailsService.class);
-        tokens = new JwtTokenProvider(users, SECRET, "token");
-
-        anna = user("anna");
-        LocalDateTime now = LocalDateTime.now();
-        session = new UserSession("anna", "127.0.0.1", null, null, now, now.plusDays(7));
-        when(passwordEncoder.matches("right", "hash")).thenReturn(true);
-        when(users.loadUserByUsername("anna")).thenReturn(SecurityUser.fromUser(anna));
-        when(sessionService.open("anna", "127.0.0.1", "SocialPathDesktop/1.0")).thenReturn(session);
-        when(sessionService.findActive(session.getId(), "anna")).thenReturn(Optional.of(session));
-
-        context = new GenericWebApplicationContext(new MockServletContext());
-        context.registerBean(UserService.class, () -> userService);
-        context.registerBean(SessionService.class, () -> sessionService);
-        context.registerBean(CommentsService.class, () -> commentsService);
-        context.registerBean(PasswordEncoder.class, () -> passwordEncoder);
-        context.registerBean(JwtTokenProvider.class, () -> tokens);
-        context.registerBean(AuthCookie.class, () -> new AuthCookie(tokens, "token"));
-        new AnnotatedBeanDefinitionReader(context).register(WebConfig.class, SecurityConfig.class, JwtTokenFilter.class,
-                JwtAuthenticationEntryPoint.class, CredentialsCheck.class, RestExceptionHandler.class,
-                AuthApiController.class, FeedApiController.class);
-        context.refresh();
-        mvc = MockMvcBuilders.webAppContextSetup(context)
-                .addFilters(context.getBean("springSecurityFilterChain", Filter.class))
-                .build();
-    }
-
-    @AfterEach
-    void close() {
-        context.close();
-    }
-
-    private User user(String login) {
-        User user = new User();
-        user.setLogin(login);
-        user.setPassword("hash");
-        user.setFirstName("Anna");
-        user.setLastName("Smith");
-        user.setEmail("anna@example.com");
-        when(userService.findByLogin(login)).thenReturn(user);
-        return user;
-    }
-
-    private static MockHttpServletRequestBuilder login(String body) {
-        return post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body)
-                .header(HttpHeaders.USER_AGENT, "SocialPathDesktop/1.0");
-    }
-
-    private static String credentials(String login, String password) {
-        return "{\"login\":\"" + login + "\",\"password\":\"" + password + "\"}";
-    }
-
-    private MockHttpServletRequestBuilder signedIn(MockHttpServletRequestBuilder request) {
-        return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.createToken(session));
-    }
-
-    private static PublicationPresentable publication(long id, List<PublicationPresentable> replies) {
-        return new PublicationPresentable(id, "anna", "Anna Smith", null, "Text " + id,
-                LocalDateTime.of(2026, 1, 2, 3, 4), List.of(), false, null, replies, 3, 3, null);
-    }
+/** Sign-in and reading feeds through the API. */
+class ApiTest extends ApiTestSupport {
 
     @Test
     void login_RightPassword_ReturnsAWorkingTokenAndNoCookie() throws Exception {

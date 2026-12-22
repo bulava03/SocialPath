@@ -3,7 +3,6 @@ package com.socialpath.dto.api;
 import com.socialpath.dto.response.PublicationPresentable;
 
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -42,8 +41,7 @@ public record PostResponse(Long id, Author author, String text, Instant createdA
                 post.getId(),
                 new Author(post.getAuthorLogin(), post.getAuthorName(), post.getAuthorImageId()),
                 post.getText(),
-                // Stored in the server's local time.
-                post.getCreatedAt() == null ? null : post.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant(),
+                ApiTime.toInstant(post.getCreatedAt()),
                 post.getMedia(),
                 post.getVideoStatus(),
                 post.getPublications().stream().map(PostResponse::from).toList(),
