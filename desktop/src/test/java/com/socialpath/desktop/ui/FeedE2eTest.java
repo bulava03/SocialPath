@@ -73,10 +73,10 @@ class FeedE2eTest extends EndToEndTest {
         Program program = program(anna);
         program.sees("Post number 45.");
         assertEquals(0, program.count("Post number 1."));
-        for (int i = 0; i < 40 && program.count("Post number 1.") == 0; i++) {
-            program.scroll(1);
-            Part.await("the page", () -> true);
-        }
+        // One jump to the end is enough for each portion, as with the End key.
+        program.scroll(1);
+        program.sees("Post number 25.");
+        program.scroll(1);
         program.sees("Post number 1.");
         assertEquals(1, program.count("Post number 25."));
     }

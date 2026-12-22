@@ -5,7 +5,6 @@ import com.socialpath.desktop.ui.FeedModel.State;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -47,13 +46,21 @@ class FeedView extends VBox {
         model.newsProperty().addListener((property, before, now) -> newsFound());
         addNewsButton(page);
         scroll.vvalueProperty().addListener((property, before, now) -> {
-            loadAhead();
             if (model.newsProperty().get()) {
                 newsFound();
             }
         });
-        // A short portion may leave the end in sight, with nothing to scroll.
-        heightProperty().addListener((property, before, now) -> Platform.runLater(this::loadAhead));
+        // How far the end is can be told only once everything is in its place:
+        // the page may move later than its scroll bar, and with no other event.
+        Runnable whenLaidOut = this::loadAhead;
+        sceneProperty().addListener((property, before, now) -> {
+            if (before != null) {
+                before.removePostLayoutPulseListener(whenLaidOut);
+            }
+            if (now != null) {
+                now.addPostLayoutPulseListener(whenLaidOut);
+            }
+        });
 
         repeat(page, NEWS_EVERY, model::checkNews);
         repeat(page, VIDEOS_EVERY, () -> views().forEach(PostView::checkVideos));
