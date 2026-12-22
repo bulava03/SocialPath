@@ -779,3 +779,7 @@
 .slider .thumb {
     -fx-background-color: -sp-brand;
 }
+
+.slider .track {
+    -fx-background-color: -sp-field-line;
+}
