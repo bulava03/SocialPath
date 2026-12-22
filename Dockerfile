@@ -4,6 +4,7 @@ WORKDIR /app
 
 # Cache dependencies separately from sources for faster rebuilds
 COPY pom.xml checkstyle.xml ./
+COPY .mvn/maven.config .mvn/
 RUN mvn -q dependency:go-offline
 
 COPY src ./src
