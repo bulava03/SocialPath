@@ -12,6 +12,8 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
+import javafx.scene.layout.Region;
+import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
 import java.awt.image.BufferedImage;
@@ -31,6 +33,8 @@ import javax.imageio.ImageIO;
 class Program extends Part implements AutoCloseable {
 
     private static boolean started;
+    /** How the computer is said to be set. */
+    private static volatile boolean deviceIsDark;
 
     private final Stage stage;
     private final AppWindow window;
@@ -51,10 +55,12 @@ class Program extends Part implements AutoCloseable {
      */
     static Program open(ServerAddress server, Path folder) {
         start();
+        deviceIsDark = false;
         return onScreen(() -> {
             BackgroundTasks tasks = new BackgroundTasks(Platform::runLater);
             AppWindow window = new AppWindow(server, new SavedSession(folder.resolve("session.properties")),
-                    new SavedTheme(folder.resolve("theme.json")), tasks, address -> { });
+                    new SavedTheme(folder.resolve("theme.json")), tasks, address -> { },
+                    () -> deviceIsDark);
             Scene scene = new Scene(window, 1200, 800);
             scene.getStylesheets().add(Objects.requireNonNull(SocialPathApp.class.getResource("app.css"))
                     .toExternalForm());
@@ -88,13 +94,19 @@ class Program extends Part implements AutoCloseable {
      */
     static <T> T onScreen(Callable<T> action) {
         CompletableFuture<T> done = new CompletableFuture<>();
-        Platform.runLater(() -> {
+        Runnable step = () -> {
             try {
                 done.complete(action.call());
             } catch (Throwable e) {
                 done.completeExceptionally(e);
             }
-        });
+        };
+        if (Platform.isFxApplicationThread()) {
+            // A step within a step: waiting for its turn would never end.
+            step.run();
+        } else {
+            Platform.runLater(step);
+        }
         try {
             return done.get(30, TimeUnit.SECONDS);
         } catch (InterruptedException | TimeoutException e) {
@@ -144,6 +156,30 @@ class Program extends Part implements AutoCloseable {
     private static String text(String dataAddress) {
         return new String(Base64.getDecoder().decode(dataAddress.substring(dataAddress.indexOf(',') + 1)),
                 StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Sets the computer to dark or light windows, and brings this one to the front.
+     * @param dark whether to dark
+     */
+    void setDevice(boolean dark) {
+        deviceIsDark = dark;
+        onScreen(() -> {
+            window.activated();
+            return true;
+        });
+    }
+
+    /**
+     * Waits for a picture of one color behind the panels.
+     * @param color the color
+     */
+    void hasBackground(Color color) {
+        await("a photo behind the panels", () -> {
+            Region picture = (Region) all(Backdrop.class).getFirst().getChildren().getFirst();
+            return picture.getBackground() != null && !picture.getBackground().getImages().isEmpty()
+                    && isOf(picture.getBackground().getImages().getFirst().getImage(), color) ? true : null;
+        });
     }
 
     /**

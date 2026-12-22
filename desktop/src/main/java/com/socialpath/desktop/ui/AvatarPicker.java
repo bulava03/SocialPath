@@ -46,9 +46,12 @@ class AvatarPicker extends VBox {
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Photos",
                 MediaRules.patterns(MediaRules.AVATARS)));
         File file = chooser.showOpenDialog(getScene().getWindow());
-        if (file == null) {
-            return;
+        if (file != null) {
+            use(file);
         }
+    }
+
+    void use(File file) {
         chosen = file.toPath();
         removed = false;
         Image image = new Image(file.toURI().toString(), SIZE * 2, SIZE * 2, true, true, false);

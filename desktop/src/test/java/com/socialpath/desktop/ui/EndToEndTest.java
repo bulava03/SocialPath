@@ -8,6 +8,7 @@ import com.socialpath.desktop.api.RegistrationApi;
 import com.socialpath.desktop.model.Confirmation;
 import com.socialpath.desktop.settings.SavedSession;
 import com.socialpath.desktop.settings.ServerAddress;
+import javafx.scene.paint.Color;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
@@ -15,11 +16,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -27,7 +32,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
 
 /**
  * The desktop program against a running server, the counterpart of the
@@ -42,6 +49,10 @@ abstract class EndToEndTest {
             System.getenv().getOrDefault("E2E_SERVER", "http://localhost:8081"));
     static final String PASSWORD = "password123";
     private static final Path PICTURES = Path.of("target", "e2e");
+    /** The stack's test inbox, where all letters arrive. */
+    private static final String INBOX = System.getenv().getOrDefault("MAILPIT_URL", "http://localhost:8026");
+    private static final Pattern LETTER = Pattern.compile("\"ID\":\"([^\"]+)\"");
+    private static final Pattern LINK = Pattern.compile("https?://[^\\s\"\\\\<]+/email/confirm\\?token=[\\w-]+");
     private static final Pattern CODE = Pattern.compile("code: (\\d{6})");
 
     @TempDir
@@ -138,17 +149,57 @@ abstract class EndToEndTest {
      * @return the code
      */
     static String code(String phone) {
+        String messages = get(SERVER + "/dev/sms/messages?phone=%2B1" + phone);
+        // The latest message comes first.
+        return CODE.matcher(messages).results().map(MatchResult::group).findFirst().map(code -> code.substring(6))
+                .orElseThrow(() -> new AssertionError("No code for " + phone + ": " + messages));
+    }
+
+    /**
+     * Opens the link from the last letter sent to an address, as from a mail program.
+     * @param address the address
+     */
+    static void openLinkFor(String address) {
+        Matcher found = Part.await("a letter to " + address, () -> {
+            Matcher id = LETTER.matcher(get(INBOX + "/api/v1/search?query=" + URLEncoder.encode("to:\"" + address
+                    + "\"", StandardCharsets.UTF_8)));
+            return id.find() ? id : null;
+        });
+        Matcher link = LINK.matcher(get(INBOX + "/api/v1/message/" + found.group(1)));
+        if (!link.find()) {
+            throw new AssertionError("No link in the letter to " + address);
+        }
+        get(link.group());
+    }
+
+    private static String get(String address) {
         try (HttpClient http = HttpClient.newHttpClient()) {
-            String messages = http.send(HttpRequest.newBuilder(URI.create(SERVER + "/dev/sms/messages?phone=%2B1"
-                    + phone)).build(), HttpResponse.BodyHandlers.ofString()).body();
-            // The latest message comes first.
-            return CODE.matcher(messages).results().map(MatchResult::group).findFirst().map(code -> code.substring(6))
-                    .orElseThrow(() -> new AssertionError("No code for " + phone + ": " + messages));
+            return http.send(HttpRequest.newBuilder(URI.create(address)).build(), HttpResponse.BodyHandlers.ofString())
+                    .body();
         } catch (IOException e) {
-            throw new AssertionError("The test server is not running at " + SERVER, e);
+            throw new AssertionError("The test server is not running: " + address, e);
         } catch (InterruptedException e) {
             throw new AssertionError(e);
         }
+    }
+
+    /**
+     * Draws a photo.
+     * @param color its only color
+     * @return the file
+     */
+    File photo(Color color) throws IOException {
+        BufferedImage image = new BufferedImage(640, 400, BufferedImage.TYPE_INT_RGB);
+        int pixel = (int) (color.getRed() * 255) << 16 | (int) (color.getGreen() * 255) << 8
+                | (int) (color.getBlue() * 255);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                image.setRGB(x, y, pixel);
+            }
+        }
+        File file = folder.resolve("photo.png").toFile();
+        ImageIO.write(image, "png", file);
+        return file;
     }
 
     static String unique(String prefix) {

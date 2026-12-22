@@ -2,6 +2,7 @@ package com.socialpath.desktop;
 
 import atlantafx.base.theme.PrimerLight;
 import com.socialpath.desktop.settings.AppConfig;
+import com.socialpath.desktop.settings.DeviceTheme;
 import com.socialpath.desktop.settings.SavedSession;
 import com.socialpath.desktop.settings.SavedTheme;
 import com.socialpath.desktop.ui.AppWindow;
@@ -28,7 +29,7 @@ public class SocialPathApp extends Application {
 
         window = new AppWindow(AppConfig.server(), new SavedSession(AppConfig.folder().resolve("session.properties")),
                 new SavedTheme(AppConfig.folder().resolve("theme.json")),
-                tasks, address -> getHostServices().showDocument(address));
+                tasks, address -> getHostServices().showDocument(address), DeviceTheme::isDark);
 
         // On a small screen the window takes what there is, with room for its title bar.
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();

@@ -1,7 +1,10 @@
 package com.socialpath.desktop.ui;
 
+import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -82,5 +85,48 @@ class ThemesE2eTest extends EndToEndTest {
         hasBrand(program, "#b83260");
         program.click("My theme");
         hasBrand(program, VIOLET);
+    }
+
+    @Test
+    void theOwnTheme_TakesAPhoto() throws IOException {
+        File photo = photo(Color.CRIMSON);
+        Someone anna = someone();
+        Program first = program(anna);
+        appearance(first);
+        first.click("My theme");
+        first.click("My photo");
+        first.click("Save my theme");
+        first.sees("Choose a photo for the background.");
+        first.use(OwnThemeForm.class, form -> form.usePhoto(photo.toPath()));
+        first.hasBackground(Color.CRIMSON);
+        first.click("Save my theme");
+        first.sees("Your theme has been saved.");
+        close(first);
+
+        Program second = program(anna);
+        second.sees(anna.name());
+        second.hasBackground(Color.CRIMSON);
+    }
+
+    @Test
+    void theProgram_FollowsTheDevice_AndTheThemeChosenBeforeComesBack() {
+        Program program = program(someone());
+        appearance(program);
+        program.click("Rose");
+        hasBrand(program, "#b83260");
+
+        program.click("Same as my device");
+        hasBrand(program, null);
+        program.setDevice(true);
+        hasBrand(program, DARK);
+        program.setDevice(false);
+        hasBrand(program, null);
+
+        program.click("Same as my device");
+        hasBrand(program, "#b83260");
+        program.setDevice(true);
+        program.menu("My page");
+        program.sees("No posts yet.");
+        hasBrand(program, "#b83260");
     }
 }

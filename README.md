@@ -254,8 +254,9 @@ Hibernate never changes it (`ddl-auto=none`).
 - **Desktop tests** (JUnit, `desktop/src/test`) — the main scenarios
   of the browser tests against the same server, in the program's real
   windows: sign-up and saved session, feed with photos, videos and replies,
-  friends, groups and roles, profile, search, sessions and themes. Its own
-  parts have unit tests as well.
+  friends, groups and roles, profile and avatar, phone and email
+  confirmation, search, sessions and themes. Its own parts have unit tests
+  as well.
 
 GitHub Actions runs everything on each push to `main` and on pull requests:
 unit and integration tests with Checkstyle, then the browser and desktop

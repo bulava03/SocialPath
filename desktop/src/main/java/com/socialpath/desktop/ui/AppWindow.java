@@ -8,7 +8,6 @@ import com.socialpath.desktop.api.ThemeApi;
 import com.socialpath.desktop.model.Confirmation;
 import com.socialpath.desktop.model.Themes;
 import com.socialpath.desktop.model.UserSummary;
-import com.socialpath.desktop.settings.DeviceTheme;
 import com.socialpath.desktop.settings.SavedSession;
 import com.socialpath.desktop.settings.SavedTheme;
 import com.socialpath.desktop.settings.ServerAddress;
@@ -16,6 +15,7 @@ import javafx.scene.Node;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /** What the window shows: signing in or up, or the pages of the signed-in user. */
@@ -26,6 +26,7 @@ public class AppWindow extends StackPane {
 
     private final BackgroundTasks tasks;
     private final Consumer<String> browser;
+    private final BooleanSupplier deviceIsDark;
     private final ApiClient client;
     private final Backdrop backdrop = new Backdrop();
     private final ThemeKeeper themes;
@@ -47,14 +48,16 @@ public class AppWindow extends StackPane {
      * @param savedTheme the colors kept from the last time
      * @param tasks runs requests
      * @param browser opens an address in the default browser
+     * @param deviceIsDark tells whether the computer is set to dark windows; asked in the background
      */
     public AppWindow(ServerAddress server, SavedSession savedSession, SavedTheme savedTheme, BackgroundTasks tasks,
-                     Consumer<String> browser) {
+                     Consumer<String> browser, BooleanSupplier deviceIsDark) {
         this.client = new ApiClient(server, savedSession.token(server).orElse(null),
                 token -> savedSession.save(server, token));
         this.tasks = tasks;
         this.browser = browser;
-        themes = new ThemeKeeper(new ThemePainter(this, backdrop), tasks, savedTheme);
+        this.deviceIsDark = deviceIsDark;
+        themes = new ThemeKeeper(new ThemePainter(this, backdrop), tasks, savedTheme, deviceIsDark);
         getChildren().add(backdrop);
     }
 
@@ -138,7 +141,7 @@ public class AppWindow extends StackPane {
     // The theme comes with the account, so the pages appear in it at once.
     private Start start(UserSummary user) {
         try {
-            return new Start(user, new ThemeApi(client).themes(), DeviceTheme.isDark());
+            return new Start(user, new ThemeApi(client).themes(), deviceIsDark.getAsBoolean());
         } catch (ApiException | ServerUnavailableException e) {
             return new Start(user, null, false);
         }
