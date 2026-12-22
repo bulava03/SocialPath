@@ -116,7 +116,7 @@ public class AppearanceController {
     private String page(User user, String sessionId, UserTheme mine, Model model) {
         handleAvatarService.handleAvatar(user, model, false);
         List<Choice> choices = Arrays.stream(Theme.values())
-                .map(theme -> new Choice(theme, theme.getLabel(), pictureCss(theme, mine)))
+                .map(theme -> new Choice(theme, theme.getLabel(), Palette.of(mine.lookOf(theme)).getCss()))
                 .toList();
         model.addAttribute("tab", TAB);
         model.addAttribute("sessions", sessionService.list(user.getLogin(), sessionId));
@@ -125,11 +125,5 @@ public class AppearanceController {
         model.addAttribute("customShown", mine.getTheme() == Theme.CUSTOM && !mine.isFollowDevice());
         model.addAttribute("backgrounds", Background.values());
         return "user/security";
-    }
-
-    // Classic is painted by layout.css, where its header has kept the white text of the original design.
-    private static String pictureCss(Theme theme, UserTheme mine) {
-        String css = Palette.of(mine.lookOf(theme)).getCss();
-        return theme == Theme.CLASSIC ? css + ";--header-ink:#ffffff" : css;
     }
 }

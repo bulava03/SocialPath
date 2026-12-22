@@ -78,7 +78,7 @@ public class UserTheme {
         boolean plain = background == Background.COLOR;
         String photo = background == Background.PHOTO ? photoId : null;
         String shade = dark ? "rgba(12, 15, 20, 0.72)" : base.shade();
-        return new Look(dark, Rgb.of(accent), base.surface(), base.text(), base.muted(), shade, base.hue(),
+        return new Look(dark, Rgb.of(accent), null, base.surface(), base.text(), base.muted(), shade, base.hue(),
                 base.saturation(), plain ? Rgb.of(fill) : null, photo, panelOpacity / 100.0, cornerRadius);
     }
 

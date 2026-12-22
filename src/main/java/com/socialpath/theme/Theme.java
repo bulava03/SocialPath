@@ -2,8 +2,9 @@ package com.socialpath.theme;
 
 /** The themes to choose from. Stored by name; V15 limits the column to these. */
 public enum Theme {
-    /** The site's own colors, written out in layout.css. */
-    CLASSIC("Classic", Look.light("#e37f22", "#ffffff", "#262626", "#626262", "rgba(0, 0, 0, 0.18)", 0, 1)),
+    /** The site's own colors, written out in layout.css; its buttons have had white text from the start. */
+    CLASSIC("Classic", Look.light("#e37f22", "#ffffff", "#262626", "#626262", "rgba(0, 0, 0, 0.18)", 0, 1)
+            .withWhiteButtons()),
     /** Light text on dark grey, with the site's orange. */
     DARK("Dark", Look.dark("#f0943c", "#1d2229", "#e8eaed", "#a5adb7", "rgba(12, 15, 20, 0.80)", 0, 0.7)),
     /** Light, blue-green. */

@@ -28,6 +28,7 @@ const T={
  phone_codes:{x:720,y:177,cols:[["id","PK"],["user_login","FK UK"],["phone"],["code_hash"],["attempts, expires_at"]]},
  email_links:{x:720,y:348,cols:[["user_login","PK FK"],["token_hash","UK"],["email"],["expires_at"]]},
  video_jobs:{x:1060,y:30,lone:1,cols:[["id","PK"],["file_id","UK"],["source_file_id"],["status, attempts"]],note:"conversion queue, no relations"},
+ user_themes:{x:1060,y:220,cols:[["user_login","PK FK"],["theme"],["follow_device"],["dark, accent, background, …"]]},
  group_members:{x:40,y:540,cols:[["group_id","PK FK"],["member_login","PK FK"]]},
  group_admins:{x:40,y:660,cols:[["group_id","PK FK"],["admin_login","PK FK"]]},
  social_groups:{x:380,y:540,cols:[["id","PK"],["owner_login","FK"],["name"],["category, custom_category"],["description, website"],["image_id"],["created_at"]]},
@@ -69,6 +70,7 @@ for(const col of ["user_login","inviter_login"]){const y=Y("friend_invites",col)
 {const y=Y("phone_codes","user_login");link([[b.phone_codes.l,y],[b.users.r,y]],"zeroOne","one")}
 {const y=Y("email_links","user_login");link([[b.email_links.l,y],[b.users.r,y]],"zeroOne","one")}
 link([[540,b.social_groups.t],[540,b.users.b]],"zeroMany","one");
+{const y=Y("user_themes","user_login");link([[b.user_themes.l,y],[1030,y],[1030,485],[640,485],[640,b.users.b]],"one","one")}
 {const y=Y("group_members","group_id");link([[b.group_members.r,y],[b.social_groups.l,y]],"oneMany","one")}
 {const y=Y("group_admins","group_id");link([[b.group_admins.r,y],[b.social_groups.l,y]],"oneMany","one")}
 link([[250,b.group_members.t],[250,505],[440,505],[440,b.users.b]],"zeroMany","one");

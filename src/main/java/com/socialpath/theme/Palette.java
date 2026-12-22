@@ -63,6 +63,10 @@ public final class Palette {
         return Rgb.WHITE.contrast(fill) >= 4.5 || Rgb.WHITE.contrast(fill) >= dark.contrast(fill) ? Rgb.WHITE : dark;
     }
 
+    private Rgb textOnAccent() {
+        return look.onAccent() != null ? look.onAccent() : textOn(look.accent());
+    }
+
     private Rgb ink() {
         return look.dark() ? Rgb.WHITE : Rgb.BLACK;
     }
@@ -78,7 +82,7 @@ public final class Palette {
         colors.put("brand-soft-hover", accent.alpha(look.dark() ? 0.32 : 0.24));
         colors.put("brand-pastel", pastel.hex());
         colors.put("brand-pastel-ink", accent.readableOn(pastel, ink()).hex());
-        colors.put("text-on-brand", textOn(accent).hex());
+        colors.put("text-on-brand", textOnAccent().hex());
         colors.put("glow-brand", "0 4px 14px " + accent.alpha(look.dark() ? 0.3 : 0.45));
     }
 
@@ -115,10 +119,10 @@ public final class Palette {
     // A light theme has a bar of its accent; a bright bar over dark pages would only dazzle.
     private void header() {
         Rgb from = look.dark() ? look.surface() : look.accent();
-        Rgb to = look.dark() || textOn(look.accent()) != Rgb.WHITE ? from : look.accent().mix(Rgb.WHITE, 0.08);
+        Rgb to = look.dark() || textOnAccent() != Rgb.WHITE ? from : look.accent().mix(Rgb.WHITE, 0.08);
         colors.put("header-from", from.hex());
         colors.put("header-to", to.hex());
-        colors.put("header-ink", (look.dark() ? look.accent().readableOn(from, Rgb.WHITE) : textOn(from)).hex());
+        colors.put("header-ink", (look.dark() ? look.accent().readableOn(from, Rgb.WHITE) : textOnAccent()).hex());
         colors.put("header-line", Rgb.WHITE.alpha(look.dark() ? 0.1 : 0));
     }
 

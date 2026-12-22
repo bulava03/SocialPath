@@ -6,6 +6,8 @@ import com.socialpath.dto.response.PublicationPresentable;
 import com.socialpath.entity.User;
 import com.socialpath.entity.UserSession;
 import com.socialpath.exception.RestExceptionHandler;
+import com.socialpath.media.AvatarImageProcessor;
+import com.socialpath.repository.UserThemeRepository;
 import com.socialpath.security.AuthCookie;
 import com.socialpath.security.CredentialsCheck;
 import com.socialpath.security.JwtAuthenticationEntryPoint;
@@ -15,6 +17,7 @@ import com.socialpath.security.SecurityUser;
 import com.socialpath.service.CommentsService;
 import com.socialpath.service.CountryService;
 import com.socialpath.service.EmailVerificationService;
+import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
 import com.socialpath.service.HandleAvatarService;
 import com.socialpath.service.PhoneVerificationService;
@@ -22,6 +25,7 @@ import com.socialpath.service.ProfileService;
 import com.socialpath.service.RegistrationService;
 import com.socialpath.service.SearchService;
 import com.socialpath.service.SessionService;
+import com.socialpath.service.ThemeService;
 import com.socialpath.service.UserService;
 import com.socialpath.sms.DemoSmsGateway;
 import jakarta.servlet.Filter;
@@ -46,6 +50,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -67,6 +72,8 @@ abstract class ApiTestSupport {
     protected EmailVerificationService emailVerification;
     protected HandleAvatarService avatars;
     protected CountryService countryService;
+    protected UserThemeRepository themes;
+    protected AvatarImageProcessor images;
     protected JwtTokenProvider tokens;
     protected GenericWebApplicationContext context;
     protected MockMvc mvc;
@@ -88,6 +95,9 @@ abstract class ApiTestSupport {
         emailVerification = mock(EmailVerificationService.class);
         avatars = mock(HandleAvatarService.class);
         countryService = mock(CountryService.class);
+        themes = mock(UserThemeRepository.class);
+        images = mock(AvatarImageProcessor.class);
+        when(themes.save(any())).thenAnswer(call -> call.getArgument(0));
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         UserDetailsService users = mock(UserDetailsService.class);
         tokens = new JwtTokenProvider(users, SECRET, "token");
@@ -108,6 +118,9 @@ abstract class ApiTestSupport {
         context.registerBean(EmailVerificationService.class, () -> emailVerification);
         context.registerBean(HandleAvatarService.class, () -> avatars);
         context.registerBean(CountryService.class, () -> countryService);
+        context.registerBean(UserThemeRepository.class, () -> themes);
+        context.registerBean(AvatarImageProcessor.class, () -> images);
+        context.registerBean(FileStorageService.class, () -> mock(FileStorageService.class));
         context.registerBean(DemoSmsGateway.class, () -> new DemoSmsGateway(true));
         context.registerBean(MailInbox.class, () -> new MailInbox(null));
         context.registerBean(LocalValidatorFactoryBean.class);
@@ -118,7 +131,7 @@ abstract class ApiTestSupport {
         context.registerBean(AuthCookie.class, () -> new AuthCookie(tokens, "token"));
         new AnnotatedBeanDefinitionReader(context).register(WebConfig.class, SecurityConfig.class, JwtTokenFilter.class,
                 JwtAuthenticationEntryPoint.class, CredentialsCheck.class, RestExceptionHandler.class,
-                RegistrationService.class, ProfileService.class);
+                RegistrationService.class, ProfileService.class, ThemeService.class);
         new ClassPathBeanDefinitionScanner(context).scan("com.socialpath.web.rest.api");
         context.refresh();
         mvc = MockMvcBuilders.webAppContextSetup(context)
