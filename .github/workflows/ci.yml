@@ -43,7 +43,8 @@ jobs:
       - name: Build and test
         run: ./mvnw --batch-mode verify
 
-  # The desktop client on every system it is made for: tests, the installer,
+  # The desktop client on every system it is made for (Apple silicon has its own
+  # workflow, desktop-apple-silicon.yml): tests, the installer,
   # and a start of the installed program. The installers and pictures of the
   # started program can be downloaded from the page of the run.
   desktop:
@@ -56,7 +57,6 @@ jobs:
           - { name: Windows, os: windows-2022, file: msi }
           # The oldest Ubuntu available, so that the package suits newer systems too.
           - { name: Linux, os: ubuntu-22.04, file: deb }
-          - { name: macOS-Apple-silicon, os: macos-26, file: dmg }
           - { name: macOS-Intel, os: macos-15-intel, file: dmg }
     env:
       # The address built into the program; without the variable, a server on the same computer.

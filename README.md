@@ -156,9 +156,10 @@ Installers carry their own Java runtime, and each is built on its own system:
 | Linux (Debian, Ubuntu) | `desktop/packaging/build.sh https://...` | `.deb` |
 | macOS | `desktop/packaging/build.sh https://...` | `.dmg` |
 
-CI builds all of them, installs and starts each one, and attaches the
-installers to the run; the server's address there comes from the
-`SOCIALPATH_SERVER` repository variable. The installers are not signed, so
+CI builds them, installs and starts each one, and attaches the installers to
+the run. The one for Macs with Apple silicon is made by a separate workflow,
+"Desktop for Apple silicon", started by hand on the Actions page. The server's
+address in both comes from the `SOCIALPATH_SERVER` repository variable. The installers are not signed, so
 Windows and macOS warn about an unknown developer at the first start.
 
 ## Database

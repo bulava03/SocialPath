@@ -1,0 +1,46 @@
+name: Desktop for Apple silicon
+
+# Started by hand when the installer is needed. GitHub often has no free Mac of
+# this kind and gives up after 15 minutes, which would fail every ordinary run.
+on:
+  workflow_dispatch:
+
+jobs:
+  desktop:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Test and build the installer
+        run: ./desktop/packaging/build.sh "${{ vars.SOCIALPATH_SERVER }}"
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SocialPath-macOS-Apple-silicon
+          path: desktop/target/installer/*.dmg
+          if-no-files-found: error
+
+      - name: Install and start
+        run: |
+          hdiutil attach -mountpoint /tmp/socialpath desktop/target/installer/*.dmg
+          cp -R /tmp/socialpath/SocialPath.app /Applications
+          open /Applications/SocialPath.app
+          sleep 20
+          screencapture -x started.png
+          pgrep -f /Applications/SocialPath.app/Contents/MacOS/SocialPath
+
+      - name: Upload the picture of the started program
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: started-macOS-Apple-silicon
+          path: started.png
+          retention-days: 7
