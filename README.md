@@ -5,6 +5,15 @@ profiles, add friends, join groups, publish posts with photos or video and
 discuss them in threaded comments. Accounts are confirmed by phone and
 email, and every signed-in device can be seen and signed out.
 
+It comes in two versions that share the accounts and everything in them:
+
+- **Web** — the site itself, for computers and phones.
+- **Desktop** — a program for [Windows, Linux and macOS](#desktop-client)
+  that works with the same server through its REST API.
+
+Both can be recolored: five ready themes, light and dark, and one you make
+yourself. A theme chosen in one version is there in the other.
+
 | Own page | Comment thread |
 |---|---|
 | ![User page](docs/screenshots/user-page.png) | ![Feed with nested comments](docs/screenshots/feed.png) |
@@ -12,13 +21,17 @@ email, and every signed-in device can be seen and signed out.
 | ![Group page](docs/screenshots/group.png) | ![Another user's page](docs/screenshots/friend-request.png) |
 | **Active sessions** | **Phone confirmation on sign-up** |
 | ![Security page, sessions tab](docs/screenshots/security-sessions.png) | ![Phone confirmation](docs/screenshots/phone-confirmation.png) |
+| **Choosing a theme** | **Desktop version in the Forest theme** |
+| ![Appearance tab in the Dark theme](docs/screenshots/themes.png) | ![Desktop program](docs/screenshots/desktop.png) |
 
 ## Tech stack
 
-Java 21 · Spring Boot 4.1 (Web MVC, Security, Validation, Data JPA) ·
-MySQL 8.4 · Flyway · Thymeleaf · vanilla JavaScript · JWT · libphonenumber ·
-ffmpeg · JUnit 5 + Mockito · Testcontainers · Playwright · Checkstyle ·
-GitHub Actions · Docker
+- **Server and site** — Java 21 · Spring Boot 4.1 (Web MVC, Security,
+  Validation, Data JPA) · MySQL 8.4 · Flyway · Thymeleaf · vanilla
+  JavaScript · JWT · libphonenumber · ffmpeg
+- **Desktop** — JavaFX 21 · AtlantaFX · Jackson · jpackage
+- **Tests and delivery** — JUnit + Mockito · Testcontainers · Playwright ·
+  Checkstyle · GitHub Actions · Docker
 
 ## Features
 
@@ -36,7 +49,11 @@ GitHub Actions · Docker
   where any other device can be signed out.
 - **Themes** — Classic, Dark, Ocean, Forest, Rose, or one of your own: main
   color, a picture, a color or a photo behind the panels, transparency and
-  corners. The choice belongs to the account, or follows the device.
+  corners. A theme is applied as soon as it is chosen, on the Appearance tab,
+  and belongs to the account, so the site and the desktop program look the
+  same. It can also follow the device: Classic when that is light, Dark when
+  it is dark. Text on buttons and links adjusts to the chosen color and stays
+  readable.
 - **Friends** — requests, accepting or declining, removal.
 - **Groups** — the creator owns the group and appoints admins from its
   members; admins moderate posts and members. A group has a topic,
@@ -138,7 +155,8 @@ Requests with files are `multipart/form-data`, the others JSON. Errors are
 
 `desktop/` is a separate Maven project: a JavaFX program that works through
 the REST API and does what the site does: feeds with nested replies, photos
-and videos, friends, groups, search, the profile and security settings.
+and videos, friends, groups, search, themes, the profile and security
+settings.
 
 The server's address is built into the program: `http://localhost:8080`
 unless `-Dsocialpath.server=https://...` is given to Maven. The
@@ -163,8 +181,9 @@ Installers carry their own Java runtime, and each is built on its own system:
 CI builds them, installs and starts each one, and attaches the installers to
 the run. The one for Macs with Apple silicon is made by a separate workflow,
 "Desktop for Apple silicon", started by hand on the Actions page. The server's
-address in both comes from the `SOCIALPATH_SERVER` repository variable. The installers are not signed, so
-Windows and macOS warn about an unknown developer at the first start.
+address in both comes from the `SOCIALPATH_SERVER` repository variable. The
+installers are not signed, so Windows and macOS warn about an unknown
+developer at the first start.
 
 ## Database
 
@@ -231,7 +250,7 @@ Hibernate never changes it (`ddl-auto=none`).
   that check how a migration fills in data on an existing database.
 - **Browser tests** (Playwright, `e2e/`) — sign-up with phone and email
   confirmation, profile, feed, comments, groups and roles, friends,
-  search, sessions and uploads.
+  search, sessions, themes and uploads.
 
 GitHub Actions runs everything on each push to `main` and on pull requests: unit and
 integration tests with Checkstyle, then the browser tests against the app
@@ -249,9 +268,9 @@ npm run stack:down         # removes it together with the test data
 ```
 
 The browser tests use their own Compose project (`docker-compose.e2e.yml`),
-so they never touch the data on port 8080. The screenshots above are made
-by `npm run screenshots` in `e2e/`, which fills that empty stack with demo
-data and captures the pages. The database diagram is drawn from
+so they never touch the data on port 8080. The screenshots of the site above
+are made by `npm run screenshots` in `e2e/`, which fills that empty stack with
+demo data and captures the pages. The database diagram is drawn from
 `docs/db-schema.html` by `npm run db-schema`.
 
 ## License

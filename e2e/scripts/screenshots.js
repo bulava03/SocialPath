@@ -297,6 +297,16 @@ async function signInFrom(userAgent, login) {
     await api.dispose();
 }
 
+/** Chooses a theme, as the appearance tab does. */
+async function chooseTheme(login, theme) {
+    const api = await playwrightRequest.newContext({ baseURL: BASE_URL });
+    await api.post("/auth/login", { form: { login, password: PASSWORD }, maxRedirects: 0 });
+    const response = await api.post("/security/appearance/theme", { form: { theme }, maxRedirects: 0 });
+    check(response.status() === 302, `theme ${theme} for ${login}`);
+    await api.post("/auth/logout", { maxRedirects: 0 });
+    await api.dispose();
+}
+
 async function shoot(browser, login, url, file, { scrollTo, signIn = true, expandReplies = false } = {}) {
     const context = await browser.newContext({ baseURL: BASE_URL, viewport: VIEWPORT });
     const page = await context.newPage();
@@ -308,8 +318,10 @@ async function shoot(browser, login, url, file, { scrollTo, signIn = true, expan
     await page.waitForLoadState("networkidle");
     // Deeper replies open with a button, a level at a time.
     while (expandReplies && await page.locator(".replies-more").count() > 0) {
-        await page.locator(".replies-more").first().click();
-        await page.waitForLoadState("networkidle");
+        // The button is disabled while it loads and goes away when it has.
+        const more = await page.locator(".replies-more").first().elementHandle();
+        await more.click();
+        await page.waitForFunction(button => !button.isConnected || !button.disabled, more);
     }
     if (scrollTo) {
         await page.locator(scrollTo).first().evaluate(element => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 20));
@@ -348,6 +360,9 @@ try {
     await shoot(browser, "alex", "/user/authorisation", "feed.png", { scrollTo: "#publications", expandReplies: true });
     await shoot(browser, "alex", `/searchResult/getGroupPage?groupId=${groupId}`, "group.png", { expandReplies: true });
     await shoot(browser, "alex", "/user/anotherUserPage?anotherUserLogin=jordan", "friend-request.png");
+
+    await chooseTheme("alex", "DARK");
+    await shoot(browser, "alex", "/security/appearance", "themes.png");
 } finally {
     await browser.close();
 }
