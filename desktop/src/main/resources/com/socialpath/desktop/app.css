@@ -1,37 +1,70 @@
 /* The site's look (static/style/layout.css and forms.css on the server) over
-   the AtlantaFX base theme. */
+   the AtlantaFX base theme. These are the colours of the Classic theme; the
+   others replace them (ThemePainter), so every rule must take its colours
+   from here. */
 .root {
     -sp-brand: #e37f22;
     -sp-brand-hover: #f08d2e;
-    -sp-brand-active: #c96d16;
+    -sp-brand-active: #a85608;
     -sp-brand-soft: rgba(227, 127, 34, 0.12);
+    -sp-brand-soft-hover: rgba(227, 127, 34, 0.45);
+    -sp-text-on-brand: #ffffff;
     -sp-danger: #c9302c;
     -sp-danger-soft: rgba(201, 48, 44, 0.1);
+    -sp-danger-line: rgba(201, 48, 44, 0.35);
+    -sp-danger-pastel-ink: #8f2320;
+    -sp-text-on-danger: #ffffff;
     -sp-text: #262626;
     -sp-text-muted: #6b6b6b;
+    -sp-surface-strong: rgba(255, 255, 255, 0.96);
+    -sp-surface-solid: #ffffff;
+    -sp-surface-sunken: rgba(0, 0, 0, 0.06);
+    -sp-line: rgba(0, 0, 0, 0.08);
+    -sp-edge: transparent;
+    -sp-field: #ffffff;
+    -sp-field-line: rgba(0, 0, 0, 0.14);
+    -sp-field-line-hover: rgba(0, 0, 0, 0.26);
+    -sp-ring: #ffffff;
+    -sp-header-from: #e37f22;
+    -sp-header-to: #ec9440;
+    -sp-header-ink: #ffffff;
+    -sp-page-color: #5d7486;
+    -sp-page-shade: transparent;
+    -sp-page-ink: #ffffff;
 
     -fx-font-family: "Segoe UI";
     -fx-font-size: 14px;
 }
 
+/* Text of plain labels, menus and lists follows the theme too. */
+.label, .check-box, .context-menu .label {
+    -fx-text-fill: -sp-text;
+}
+
+/* Behind every screen (Backdrop); the shade makes the panels stand out. */
+.backdrop {
+    -fx-background-color: -sp-page-color;
+}
+
+.backdrop-shade {
+    -fx-background-color: -sp-page-shade;
+}
+
 .page {
-    -fx-background-color: #5d7486;
-    -fx-background-image: url("background.jpg");
-    -fx-background-size: cover;
-    -fx-background-position: center;
+    -fx-background-color: transparent;
 }
 
 .page-header {
     -fx-alignment: center-left;
     -fx-padding: 15px 31px 0 31px;
     -fx-min-height: 71px;
-    -fx-background-color: linear-gradient(to right, -sp-brand, #ec9440);
+    -fx-background-color: linear-gradient(to right, -sp-header-from, -sp-header-to);
     -fx-background-radius: 16px;
     -fx-background-insets: 15px 15px 0 15px;
 }
 
 .brand {
-    -fx-text-fill: white;
+    -fx-text-fill: -sp-header-ink;
     -fx-font-size: 23px;
     -fx-font-weight: bold;
 }
@@ -39,8 +72,10 @@
 .form-card {
     -fx-spacing: 8px;
     -fx-padding: 30px 36px 32px 36px;
-    -fx-background-color: rgba(255, 255, 255, 0.96);
+    -fx-background-color: -sp-surface-strong;
     -fx-background-radius: 16px;
+    -fx-border-color: -sp-edge;
+    -fx-border-radius: 16px;
     -fx-effect: dropshadow(gaussian, rgba(20, 30, 45, 0.22), 28, 0, 0, 8);
 }
 
@@ -66,21 +101,21 @@
     -fx-font-size: 15px;
     -fx-text-fill: -sp-text;
     -fx-highlight-fill: -sp-brand;
-    -fx-highlight-text-fill: white;
-    -fx-background-color: white;
+    -fx-highlight-text-fill: -sp-text-on-brand;
+    -fx-background-color: -sp-field;
     -fx-background-insets: 0;
     -fx-background-radius: 10px;
-    -fx-border-color: rgba(0, 0, 0, 0.14);
+    -fx-border-color: -sp-field-line;
     -fx-border-radius: 10px;
 }
 
 .text-field:hover, .option-box:hover, .text-area:hover {
-    -fx-border-color: rgba(0, 0, 0, 0.26);
+    -fx-border-color: -sp-field-line-hover;
 }
 
 .text-field:focused, .option-box:focused, .text-area:focused {
     -fx-border-color: -sp-brand;
-    -fx-effect: dropshadow(gaussian, rgba(227, 127, 34, 0.45), 6, 0.2, 0, 0);
+    -fx-effect: dropshadow(gaussian, -sp-brand-soft-hover, 6, 0.2, 0, 0);
 }
 
 .button.primary {
@@ -89,7 +124,7 @@
     -fx-background-insets: 0;
     -fx-background-radius: 21px;
     -fx-border-width: 0;
-    -fx-text-fill: white;
+    -fx-text-fill: -sp-text-on-brand;
     -fx-font-size: 15px;
     -fx-font-weight: bold;
     -fx-cursor: hand;
@@ -97,7 +132,7 @@
 
 .button.primary:hover {
     -fx-background-color: -sp-brand-hover;
-    -fx-effect: dropshadow(gaussian, rgba(227, 127, 34, 0.45), 14, 0, 0, 4);
+    -fx-effect: dropshadow(gaussian, -sp-brand-soft-hover, 14, 0, 0, 4);
 }
 
 .button.primary:armed {
@@ -146,7 +181,7 @@
 }
 
 .page-header .brand, .page-header .brand:visited, .page-header .brand:hover {
-    -fx-text-fill: white;
+    -fx-text-fill: -sp-header-ink;
     -fx-underline: false;
     -fx-padding: 0 0 0 6px;
 }
@@ -168,14 +203,16 @@
 }
 
 .surface {
-    -fx-background-color: rgba(255, 255, 255, 0.96);
+    -fx-background-color: -sp-surface-strong;
     -fx-background-radius: 16px;
+    -fx-border-color: -sp-edge;
+    -fx-border-radius: 16px;
 }
 
 .empty-note {
     -fx-alignment: center;
     -fx-padding: 34px 20px;
-    -fx-background-color: rgba(255, 255, 255, 0.96);
+    -fx-background-color: -sp-surface-strong;
     -fx-background-radius: 16px;
 }
 
@@ -186,7 +223,7 @@
     -fx-background-color: rgba(255, 255, 255, 0.18);
     -fx-background-radius: 18px;
     -fx-border-width: 0;
-    -fx-text-fill: white;
+    -fx-text-fill: -sp-header-ink;
     -fx-font-size: 17px;
     -fx-cursor: hand;
 }
@@ -196,7 +233,7 @@
 }
 
 .avatar {
-    -fx-background-color: white;
+    -fx-background-color: -sp-ring;
     -fx-background-radius: 1000px;
     -fx-background-insets: -2px;
 }
@@ -224,7 +261,7 @@
 }
 
 .waiting {
-    -fx-background-color: rgba(255, 255, 255, 0.96);
+    -fx-background-color: -sp-surface-strong;
     -fx-background-radius: 14px;
     -fx-max-width: 92px;
     -fx-max-height: 92px;
@@ -237,10 +274,10 @@
 }
 
 .option-box {
-    -fx-background-color: white;
+    -fx-background-color: -sp-field;
     -fx-background-insets: 0;
     -fx-background-radius: 10px;
-    -fx-border-color: rgba(0, 0, 0, 0.14);
+    -fx-border-color: -sp-field-line;
     -fx-border-radius: 10px;
     -fx-font-size: 15px;
 }
@@ -258,11 +295,11 @@
     -fx-font-size: 15px;
     -fx-text-fill: -sp-text;
     -fx-highlight-fill: -sp-brand;
-    -fx-highlight-text-fill: white;
-    -fx-background-color: white;
+    -fx-highlight-text-fill: -sp-text-on-brand;
+    -fx-background-color: -sp-field;
     -fx-background-insets: 0;
     -fx-background-radius: 12px;
-    -fx-border-color: rgba(0, 0, 0, 0.14);
+    -fx-border-color: -sp-field-line;
     -fx-border-radius: 12px;
 }
 
@@ -284,7 +321,7 @@
 
 .button.soft:hover, .button.nav:hover {
     -fx-background-color: -sp-brand;
-    -fx-text-fill: white;
+    -fx-text-fill: -sp-text-on-brand;
 }
 
 .button.action {
@@ -292,7 +329,7 @@
     -fx-background-insets: 0;
     -fx-background-radius: 10px;
     -fx-border-width: 0;
-    -fx-text-fill: white;
+    -fx-text-fill: -sp-text-on-brand;
     -fx-font-weight: bold;
     -fx-padding: 10px 14px;
     -fx-cursor: hand;
@@ -306,7 +343,7 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-background-radius: 10px;
-    -fx-border-color: rgba(201, 48, 44, 0.35);
+    -fx-border-color: -sp-danger-line;
     -fx-border-radius: 10px;
     -fx-text-fill: -sp-danger;
     -fx-font-weight: bold;
@@ -316,7 +353,7 @@
 
 .button.undo:hover {
     -fx-background-color: -sp-danger;
-    -fx-text-fill: white;
+    -fx-text-fill: -sp-text-on-danger;
 }
 
 .button:focused {
@@ -340,7 +377,7 @@
 .side-facts {
     -fx-spacing: 10px;
     -fx-padding: 14px 0 10px 0;
-    -fx-border-color: rgba(0, 0, 0, 0.08) transparent transparent transparent;
+    -fx-border-color: -sp-line transparent transparent transparent;
 }
 
 .fact-name {
@@ -357,7 +394,7 @@
     -fx-padding: 8px 10px;
     -fx-background-color: -sp-danger-soft;
     -fx-background-radius: 10px;
-    -fx-text-fill: #8f2320;
+    -fx-text-fill: -sp-danger-pastel-ink;
     -fx-font-size: 12px;
 }
 
@@ -394,7 +431,7 @@
 
 .composer.reply {
     -fx-padding: 12px;
-    -fx-background-color: #f1f2f4;
+    -fx-background-color: -sp-surface-sunken;
     -fx-background-radius: 12px;
 }
 
@@ -408,7 +445,7 @@
 }
 
 .preview {
-    -fx-background-color: #e6e8eb;
+    -fx-background-color: -sp-surface-sunken;
     -fx-background-radius: 10px;
 }
 
@@ -484,13 +521,13 @@
 }
 
 .divider {
-    -fx-background-color: rgba(0, 0, 0, 0.08);
+    -fx-background-color: -sp-line;
     -fx-min-height: 1px;
     -fx-max-height: 1px;
 }
 
 .cover {
-    -fx-background-color: #e6e8eb;
+    -fx-background-color: -sp-surface-sunken;
 }
 
 .video {
@@ -525,7 +562,7 @@
 .video-note {
     -fx-alignment: center;
     -fx-padding: 28px 16px;
-    -fx-background-color: #f1f2f4;
+    -fx-background-color: -sp-surface-sunken;
     -fx-background-radius: 12px;
     -fx-text-fill: -sp-text-muted;
 }
@@ -553,7 +590,7 @@
 
 .list-count {
     -fx-padding: 2px 9px;
-    -fx-background-color: #e6e8eb;
+    -fx-background-color: -sp-surface-sunken;
     -fx-background-radius: 12px;
     -fx-text-fill: -sp-text-muted;
     -fx-font-size: 13px;
@@ -561,7 +598,7 @@
 }
 
 .section-title {
-    -fx-text-fill: white;
+    -fx-text-fill: -sp-page-ink;
     -fx-font-size: 19px;
     -fx-font-weight: bold;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 3, 0, 0, 1);
@@ -574,7 +611,7 @@
 }
 
 .list-card:hover {
-    -fx-background-color: white;
+    -fx-background-color: -sp-surface-solid;
 }
 
 .list-name {
@@ -595,7 +632,7 @@
 .list-actions {
     -fx-spacing: 8px;
     -fx-padding: 12px 0 0 0;
-    -fx-border-color: rgba(0, 0, 0, 0.08) transparent transparent transparent;
+    -fx-border-color: -sp-line transparent transparent transparent;
 }
 
 .list-actions .button {
@@ -630,8 +667,8 @@
     -fx-background-radius: 12px;
     -fx-font-size: 12px;
     -fx-font-weight: bold;
-    -fx-background-color: rgba(46, 125, 50, 0.14);
-    -fx-text-fill: #2e6b31;
+    -fx-background-color: -sp-brand-soft;
+    -fx-text-fill: -sp-brand-active;
 }
 
 .badge-pending {
@@ -649,7 +686,7 @@
     -fx-alignment: center-left;
     -fx-spacing: 14px;
     -fx-padding: 14px 16px;
-    -fx-background-color: #f6f7f8;
+    -fx-background-color: -sp-surface-sunken;
     -fx-background-radius: 10px;
 }
 
@@ -657,4 +694,88 @@
     -fx-text-fill: -sp-text;
     -fx-font-size: 15px;
     -fx-font-weight: bold;
+}
+
+/* ---------- appearance ---------- */
+.check-box > .box {
+    -fx-background-color: -sp-field-line-hover, -sp-field;
+    -fx-background-insets: 0, 1px;
+}
+
+.check-box:selected > .box {
+    -fx-background-color: -sp-brand;
+}
+
+.check-box:selected > .box > .mark {
+    -fx-background-color: -sp-text-on-brand;
+}
+
+.theme-device {
+    -fx-padding: 12px 16px;
+    -fx-spacing: 2px;
+    -fx-background-color: -sp-surface-sunken;
+    -fx-background-radius: 10px;
+}
+
+.button.theme-choice {
+    -fx-padding: 6px;
+    -fx-background-color: -sp-field;
+    -fx-background-insets: 0;
+    -fx-background-radius: 15px;
+    -fx-border-color: -sp-line;
+    -fx-border-width: 2px;
+    -fx-border-radius: 15px;
+    -fx-text-fill: -sp-text;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.button.theme-choice:hover {
+    -fx-border-color: -sp-field-line-hover;
+}
+
+.button.theme-choice.chosen {
+    -fx-border-color: -sp-brand;
+}
+
+.button.theme-option {
+    -fx-padding: 9px 16px;
+    -fx-background-color: -sp-field;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10px;
+    -fx-border-color: -sp-line;
+    -fx-border-width: 2px;
+    -fx-border-radius: 10px;
+    -fx-text-fill: -sp-text;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.button.theme-option.chosen {
+    -fx-border-color: -sp-brand;
+}
+
+.button.theme-dot {
+    -fx-padding: 4px;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 21px;
+    -fx-cursor: hand;
+}
+
+.button.theme-dot.chosen {
+    -fx-border-color: -sp-text;
+}
+
+.color-picker {
+    -fx-background-color: -sp-field;
+    -fx-border-color: -sp-field-line;
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
+}
+
+.slider .thumb {
+    -fx-background-color: -sp-brand;
 }

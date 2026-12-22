@@ -14,7 +14,7 @@ import javafx.scene.layout.VBox;
 
 import java.util.List;
 
-/** Security: the password, confirming the phone and email, signed-in devices. */
+/** Security: the password, confirming the phone and email, signed-in devices, themes. */
 final class SecurityPage extends VBox {
 
     private final Session session;
@@ -32,7 +32,7 @@ final class SecurityPage extends VBox {
         this.session = session;
         this.navigator = navigator;
         getStyleClass().add("form-card");
-        setMaxWidth(680);
+        setMaxWidth(tab == SecurityTab.APPEARANCE ? 780 : 680);
         setMaxHeight(USE_PREF_SIZE);
         HBox tabs = new HBox();
         tabs.getStyleClass().add("tabs");
@@ -49,6 +49,7 @@ final class SecurityPage extends VBox {
             case PHONE -> loadContacts(this::showPhone, "");
             case EMAIL -> loadContacts(this::showEmail, "");
             case SESSIONS -> loadSessions();
+            case APPEARANCE -> loadThemes();
         }
     }
 
@@ -152,6 +153,15 @@ final class SecurityPage extends VBox {
                 : Ui.label("Not confirmed", "badge-pending"));
         status.setAlignment(Pos.CENTER_LEFT);
         return status;
+    }
+
+    private void loadThemes() {
+        content.getChildren().setAll(Ui.spinner());
+        session.run(() -> session.theme().themes(), themes -> {
+            session.themes().show(themes);
+            show("Appearance", "Your theme follows your account: on the site and in the desktop app.",
+                    new AppearanceView(session, themes));
+        }, this::showFailure);
     }
 
     private void loadSessions() {

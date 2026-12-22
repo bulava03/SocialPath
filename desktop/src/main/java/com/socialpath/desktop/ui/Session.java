@@ -7,6 +7,7 @@ import com.socialpath.desktop.api.GroupsApi;
 import com.socialpath.desktop.api.PeopleApi;
 import com.socialpath.desktop.api.PostsApi;
 import com.socialpath.desktop.api.RegistrationApi;
+import com.socialpath.desktop.api.ThemeApi;
 import com.socialpath.desktop.model.UserSummary;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -26,8 +27,10 @@ class Session {
     private final PostsApi posts;
     private final GroupsApi groups;
     private final AccountApi account;
+    private final ThemeApi theme;
     private final Images images;
     private final VideoFiles videos;
+    private ThemeKeeper themes;
     private boolean ended;
 
     Session(ApiClient client, UserSummary user, BackgroundTasks tasks, Consumer<String> browser, Runnable onEnded) {
@@ -40,6 +43,7 @@ class Session {
         posts = new PostsApi(client);
         groups = new GroupsApi(client);
         account = new AccountApi(client);
+        theme = new ThemeApi(client);
         images = new Images(posts::image, tasks);
         videos = new VideoFiles(posts);
     }
@@ -123,6 +127,18 @@ class Session {
 
     AccountApi account() {
         return account;
+    }
+
+    ThemeApi theme() {
+        return theme;
+    }
+
+    ThemeKeeper themes() {
+        return themes;
+    }
+
+    void setThemes(ThemeKeeper themes) {
+        this.themes = themes;
     }
 
     RegistrationApi reference() {

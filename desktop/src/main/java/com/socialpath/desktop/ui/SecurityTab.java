@@ -9,7 +9,9 @@ enum SecurityTab {
     /** Confirming the email address. */
     EMAIL("Email"),
     /** Signed-in devices. */
-    SESSIONS("Sessions");
+    SESSIONS("Sessions"),
+    /** Themes. */
+    APPEARANCE("Appearance");
 
     private final String title;
 
