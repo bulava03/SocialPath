@@ -11,7 +11,9 @@ import java.util.Set;
 final class MediaRules {
 
     static final String LIMITS = "Up to 5 photos (10 MB each) or one video (up to 100 MB and 10 minutes).";
-    static final List<String> PHOTOS = List.of("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "avif");
+    static final List<String> PHOTOS = List.of("jpg", "jpeg", "png", "gif", "webp");
+    /** Unlike the photos of posts, avatars are always converted, so more formats will do. */
+    static final List<String> AVATARS = List.of("jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif", "avif");
     static final List<String> VIDEOS = List.of("mp4", "webm", "mov", "avi", "mkv", "wmv", "3gp");
     private static final Set<String> VIDEO_SET = Set.copyOf(VIDEOS);
     private static final int MAX_FILES = 5;

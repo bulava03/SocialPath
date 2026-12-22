@@ -19,6 +19,7 @@ class Navigator {
 
     private final Session session;
     private final Consumer<Node> show;
+    private final ListPages lists;
     private final Deque<Supplier<Page>> before = new ArrayDeque<>();
     private final ReadOnlyBooleanWrapper canGoBack = new ReadOnlyBooleanWrapper();
     private Supplier<Page> current;
@@ -27,6 +28,7 @@ class Navigator {
     Navigator(Session session, Consumer<Node> show) {
         this.session = session;
         this.show = show;
+        lists = new ListPages(session, this);
     }
 
     void home() {
@@ -34,19 +36,51 @@ class Navigator {
     }
 
     void openUser(String login) {
-        open(() -> new Page(session));
+        open(() -> UserPage.of(session, this, login));
     }
 
-    void openProfileForm() {
-        open(() -> new Page(session));
+    void openFriends(String login) {
+        open(() -> lists.friends(login));
     }
 
-    void openSecurity(SecurityTab tab) {
-        open(() -> new Page(session));
+    void openGroups(String login) {
+        open(() -> lists.groups(login));
+    }
+
+    void openFriendRequests() {
+        open(lists::friendRequests);
+    }
+
+    void openSearch(String text) {
+        open(() -> lists.search(text));
+    }
+
+    void openGroup(long id) {
+        open(() -> GroupPage.of(session, this, id));
+    }
+
+    void openMembers(long groupId) {
+        open(() -> lists.members(groupId));
+    }
+
+    void openAdmins(long groupId) {
+        open(() -> lists.admins(groupId));
     }
 
     void openNewGroup() {
-        open(() -> new Page(session));
+        open(() -> GroupFormPage.create(session, this));
+    }
+
+    void openGroupForm(long id) {
+        open(() -> GroupFormPage.edit(session, this, id));
+    }
+
+    void openProfileForm() {
+        open(() -> ProfileFormPage.of(session, this));
+    }
+
+    void openSecurity(SecurityTab tab) {
+        open(() -> SecurityPage.of(session, this, tab));
     }
 
     void back() {
