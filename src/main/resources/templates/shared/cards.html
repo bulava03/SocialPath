@@ -16,7 +16,6 @@
         <th:block th:with="place=${#strings.listJoin({elem.city, elem.region, elem.countryName}.?[#this != null and #this != ''], ', ')}">
             <p class="list-meta" th:if="${!#strings.isEmpty(place)}" th:text="${place}"></p>
         </th:block>
-        <p class="list-meta" th:text="${elem.email}"></p>
     </div>
 </th:block>
 
