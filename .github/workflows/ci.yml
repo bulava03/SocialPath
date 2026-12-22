@@ -142,11 +142,11 @@ jobs:
           path: started.png
           retention-days: 7
 
-  # Browser tests against the full stack (app + MySQL) in the same e2e
-  # setup as locally: templates, scripts and the cookie login are covered
-  # only here.
+  # Browser tests and tests of the desktop program against the full stack
+  # (app + MySQL) in the same e2e setup as locally: templates, scripts, the
+  # cookie login and the program's windows are covered only here.
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build
     defaults:
       run:
@@ -188,14 +188,34 @@ jobs:
       - name: Run browser tests
         run: npx playwright test
 
+      - name: Set up JDK 21
+        if: ${{ !cancelled() }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # GTK, sound and FFmpeg are what JavaFX needs; Xvfb is a screen for its windows.
+      - name: Install what the desktop program needs
+        if: ${{ !cancelled() }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0 libgl1 libxtst6 libasound2t64 libavformat60
+
+      - name: Run desktop program tests
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: xvfb-run -a -s '-screen 0 1280x900x24' ./mvnw --batch-mode -f desktop/pom.xml test -Pe2e
+
       - name: Upload the test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: e2e-report
           path: |
             e2e/playwright-report/
             e2e/test-results/
+            desktop/target/e2e/
+            desktop/target/surefire-reports/
           retention-days: 7
 
       - name: Show application logs

@@ -21,6 +21,9 @@
         <jackson.version>3.1.7</jackson.version>
         <jna.version>5.19.1</jna.version>
         <imageio-webp.version>3.15.3</imageio-webp.version>
+        <!-- The tests that need a running server: ./mvnw -f desktop/pom.xml test -Pe2e -->
+        <test.groups/>
+        <test.excluded>e2e</test.excluded>
         <junit.version>6.0.3</junit.version>
     </properties>
 
@@ -94,6 +97,10 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.6</version>
+                <configuration>
+                    <groups>${test.groups}</groups>
+                    <excludedGroups>${test.excluded}</excludedGroups>
+                </configuration>
             </plugin>
             <!-- The program and its libraries side by side in target/app, for packaging/build.ps1. -->
             <plugin>
@@ -150,5 +157,15 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>e2e</id>
+            <properties>
+                <test.groups>e2e</test.groups>
+                <test.excluded/>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>

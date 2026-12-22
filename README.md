@@ -251,10 +251,15 @@ Hibernate never changes it (`ddl-auto=none`).
 - **Browser tests** (Playwright, `e2e/`) — sign-up with phone and email
   confirmation, profile, feed, comments, groups and roles, friends,
   search, sessions, themes and uploads.
+- **Desktop tests** (JUnit, `desktop/src/test`) — the main scenarios
+  of the browser tests against the same server, in the program's real
+  windows: sign-up and saved session, feed with photos, videos and replies,
+  friends, groups and roles, profile, search, sessions and themes. Its own
+  parts have unit tests as well.
 
-GitHub Actions runs everything on each push to `main` and on pull requests: unit and
-integration tests with Checkstyle, then the browser tests against the app
-started with Docker Compose.
+GitHub Actions runs everything on each push to `main` and on pull requests:
+unit and integration tests with Checkstyle, then the browser and desktop
+tests against the app started with Docker Compose.
 
 ```bash
 ./mvnw verify              # unit + integration tests (needs Docker)
@@ -264,11 +269,12 @@ npm ci
 npx playwright install chromium
 npm run stack:up           # a separate app + MySQL + Mailpit on port 8081
 npx playwright test
+../mvnw -f ../desktop/pom.xml test -Pe2e   # desktop tests, on the same stack
 npm run stack:down         # removes it together with the test data
 ```
 
-The browser tests use their own Compose project (`docker-compose.e2e.yml`),
-so they never touch the data on port 8080. The screenshots of the site above
+The browser and desktop tests use their own Compose project
+(`docker-compose.e2e.yml`), so they never touch the data on port 8080. The screenshots of the site above
 are made by `npm run screenshots` in `e2e/`, which fills that empty stack with
 demo data and captures the pages. The database diagram is drawn from
 `docs/db-schema.html` by `npm run db-schema`.

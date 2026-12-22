@@ -149,7 +149,7 @@ class Composer extends VBox {
         });
     }
 
-    private void add(List<File> files) {
+    void add(List<File> files) {
         List<Path> together = new ArrayList<>(media);
         files.stream().map(File::toPath).filter(file -> !together.contains(file)).forEach(together::add);
         String problem = MediaRules.problemWith(together);
