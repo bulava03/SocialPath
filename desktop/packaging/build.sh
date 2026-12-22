@@ -20,7 +20,8 @@ case "$(uname -s)" in
         # that they need GTK, and the video player also needs a decoder.
         set -- "$@" --type deb --icon src/main/resources/com/socialpath/desktop/icon.png \
             --linux-package-name socialpath --linux-shortcut --linux-menu-group Network \
-            --linux-package-deps "libgtk-3-0, libgl1, libxtst6, libavcodec-extra | libavcodec60 | libavcodec59 | libavcodec58"
+            --resource-dir packaging/linux \
+            --linux-package-deps "libgtk-3-0, libgl1, libavcodec-extra | libavcodec60 | libavcodec59 | libavcodec58"
         ;;
 esac
 "${JAVA_HOME:+$JAVA_HOME/bin/}jpackage" @packaging/options.txt "$@"

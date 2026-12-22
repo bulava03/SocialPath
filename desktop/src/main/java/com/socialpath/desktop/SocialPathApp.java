@@ -7,8 +7,10 @@ import com.socialpath.desktop.ui.AppWindow;
 import com.socialpath.desktop.ui.BackgroundTasks;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.util.Objects;
@@ -26,7 +28,9 @@ public class SocialPathApp extends Application {
         window = new AppWindow(AppConfig.server(), new SavedSession(AppConfig.folder().resolve("session.properties")),
                 tasks, address -> getHostServices().showDocument(address));
 
-        Scene scene = new Scene(window, 1200, 800);
+        // On a small screen the window takes what there is, with room for its title bar.
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        Scene scene = new Scene(window, Math.min(1200, screen.getWidth() - 20), Math.min(800, screen.getHeight() - 50));
         scene.getStylesheets().add(Objects.requireNonNull(SocialPathApp.class.getResource("app.css")).toExternalForm());
 
         stage.setTitle("SocialPath");

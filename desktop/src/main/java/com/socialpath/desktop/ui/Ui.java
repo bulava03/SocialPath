@@ -58,6 +58,7 @@ final class Ui {
             link.setVisited(false);
             action.run();
         });
+        link.setWrapText(true);
         return link;
     }
 
