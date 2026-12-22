@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { emailLink, newUserSession, PASSWORD, profileField, registerUser, signIn } from "./helpers.js";
+import { emailLink, newUserSession, PASSWORD, profileField, registerUser, signIn, uniqueName } from "./helpers.js";
 
 /** Signs in with an email address typed in the login field. */
 async function signInByEmail(page, address) {
@@ -104,5 +104,18 @@ test.describe("email address", () => {
         await page.goto(await emailLink(page.request, newAddress));
         await signInByEmail(page, newAddress);
         await expect(page).toHaveURL(/\/user\/authorisation/);
+    });
+
+    test("lists of people do not show anyone's address", async ({ browser }) => {
+        const target = await newUserSession(browser, { firstName: uniqueName() });
+        const stranger = await newUserSession(browser);
+        await stranger.page.goto(`/searchResult/getSearchResult?searchText=${target.user.firstName}`);
+
+        const card = stranger.page.locator(".list-card").filter({ hasText: target.user.firstName });
+        await expect(card).toBeVisible();
+        await expect(card).not.toContainText("@");
+
+        await target.close();
+        await stranger.close();
     });
 });

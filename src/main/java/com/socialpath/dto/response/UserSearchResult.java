@@ -14,7 +14,6 @@ public class UserSearchResult {
     private String imageId;
     private String firstName;
     private String lastName;
-    private String email;
     private String countryName;
     private String region;
     private String city;
@@ -28,7 +27,6 @@ public class UserSearchResult {
         result.setImageId(user.getImageId());
         result.setFirstName(user.getFirstName());
         result.setLastName(user.getLastName());
-        result.setEmail(user.getEmail());
         result.setCountryName(user.getCountry() != null ? user.getCountry().getName() : null);
         result.setRegion(user.getRegion());
         result.setCity(user.getCity());
