@@ -1,5 +1,6 @@
 package com.socialpath;
 
+import com.socialpath.config.MailInbox;
 import com.socialpath.config.SecurityConfig;
 import com.socialpath.dto.response.PublicationPresentable;
 import com.socialpath.entity.User;
@@ -12,19 +13,22 @@ import com.socialpath.security.JwtTokenFilter;
 import com.socialpath.security.JwtTokenProvider;
 import com.socialpath.security.SecurityUser;
 import com.socialpath.service.CommentsService;
+import com.socialpath.service.CountryService;
+import com.socialpath.service.EmailVerificationService;
 import com.socialpath.service.GroupService;
+import com.socialpath.service.HandleAvatarService;
+import com.socialpath.service.PhoneVerificationService;
+import com.socialpath.service.ProfileService;
+import com.socialpath.service.RegistrationService;
 import com.socialpath.service.SearchService;
 import com.socialpath.service.SessionService;
 import com.socialpath.service.UserService;
-import com.socialpath.web.rest.api.AuthApiController;
-import com.socialpath.web.rest.api.FeedApiController;
-import com.socialpath.web.rest.api.GroupApiController;
-import com.socialpath.web.rest.api.PeopleApiController;
-import com.socialpath.web.rest.api.PostApiController;
+import com.socialpath.sms.DemoSmsGateway;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.context.annotation.AnnotatedBeanDefinitionReader;
+import org.springframework.context.annotation.ClassPathBeanDefinitionScanner;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockServletContext;
@@ -34,6 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
@@ -58,6 +63,10 @@ abstract class ApiTestSupport {
     protected CommentsService commentsService;
     protected SearchService searchService;
     protected GroupService groupService;
+    protected PhoneVerificationService phoneVerification;
+    protected EmailVerificationService emailVerification;
+    protected HandleAvatarService avatars;
+    protected CountryService countryService;
     protected JwtTokenProvider tokens;
     protected GenericWebApplicationContext context;
     protected MockMvc mvc;
@@ -75,6 +84,10 @@ abstract class ApiTestSupport {
         commentsService = mock(CommentsService.class);
         searchService = mock(SearchService.class);
         groupService = mock(GroupService.class);
+        phoneVerification = mock(PhoneVerificationService.class);
+        emailVerification = mock(EmailVerificationService.class);
+        avatars = mock(HandleAvatarService.class);
+        countryService = mock(CountryService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         UserDetailsService users = mock(UserDetailsService.class);
         tokens = new JwtTokenProvider(users, SECRET, "token");
@@ -91,6 +104,13 @@ abstract class ApiTestSupport {
         context.registerBean(UserService.class, () -> userService);
         context.registerBean(SessionService.class, () -> sessionService);
         context.registerBean(CommentsService.class, () -> commentsService);
+        context.registerBean(PhoneVerificationService.class, () -> phoneVerification);
+        context.registerBean(EmailVerificationService.class, () -> emailVerification);
+        context.registerBean(HandleAvatarService.class, () -> avatars);
+        context.registerBean(CountryService.class, () -> countryService);
+        context.registerBean(DemoSmsGateway.class, () -> new DemoSmsGateway(true));
+        context.registerBean(MailInbox.class, () -> new MailInbox(null));
+        context.registerBean(LocalValidatorFactoryBean.class);
         context.registerBean(GroupService.class, () -> groupService);
         context.registerBean(SearchService.class, () -> searchService);
         context.registerBean(PasswordEncoder.class, () -> passwordEncoder);
@@ -98,8 +118,8 @@ abstract class ApiTestSupport {
         context.registerBean(AuthCookie.class, () -> new AuthCookie(tokens, "token"));
         new AnnotatedBeanDefinitionReader(context).register(WebConfig.class, SecurityConfig.class, JwtTokenFilter.class,
                 JwtAuthenticationEntryPoint.class, CredentialsCheck.class, RestExceptionHandler.class,
-                AuthApiController.class, FeedApiController.class,
-                PeopleApiController.class, PostApiController.class, GroupApiController.class);
+                RegistrationService.class, ProfileService.class);
+        new ClassPathBeanDefinitionScanner(context).scan("com.socialpath.web.rest.api");
         context.refresh();
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(context.getBean("springSecurityFilterChain", Filter.class))

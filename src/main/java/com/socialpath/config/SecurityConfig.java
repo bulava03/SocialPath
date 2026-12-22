@@ -54,6 +54,8 @@ public class SecurityConfig {
                                 "/",
                                 "/auth/login",
                                 "/api/auth/login",
+                                "/api/registrations/**",
+                                "/api/reference",
                                 "/registration",
                                 "/registration/registration",
                                 "/registration/confirm",

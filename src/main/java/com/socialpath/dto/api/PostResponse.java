@@ -16,11 +16,12 @@ import java.util.List;
  * @param videoStatus READY, PROCESSING or FAILED for a video, null otherwise
  * @param replies the loaded direct replies, newest first
  * @param hiddenReplies how many direct replies are not loaded
+ * @param nextReplies how many of those the next portion brings
  * @param repliesBefore where to continue loading replies; null to start from the newest
  */
 public record PostResponse(Long id, Author author, String text, Instant createdAt, List<String> media,
                            String videoStatus, List<PostResponse> replies, long hiddenReplies,
-                           Long repliesBefore) {
+                           long nextReplies, Long repliesBefore) {
 
     /**
      * The author of a post or comment.
@@ -46,6 +47,7 @@ public record PostResponse(Long id, Author author, String text, Instant createdA
                 post.getVideoStatus(),
                 post.getPublications().stream().map(PostResponse::from).toList(),
                 post.getHiddenReplies(),
+                post.getNextReplies(),
                 post.getRepliesBefore());
     }
 }

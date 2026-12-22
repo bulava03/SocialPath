@@ -18,6 +18,7 @@ public record DeviceInfo(String browser, String os) {
 
     /** Checked in order: Edge and Opera also say "Chrome", Chrome also says "Safari". */
     private static final List<String[]> BROWSERS = List.of(
+            new String[] {"SocialPathDesktop/", "SocialPath Desktop"},
             new String[] {"Edg", "Edge"},
             new String[] {"OPR/", "Opera"},
             new String[] {"SamsungBrowser/", "Samsung Internet"},

@@ -1,22 +1,17 @@
 package com.socialpath.web.rest.api;
 
+import com.socialpath.dto.api.ConfirmationRequired;
 import com.socialpath.dto.api.LoginRequest;
-import com.socialpath.dto.api.LoginResponse;
 import com.socialpath.dto.api.UserSummary;
 import com.socialpath.dto.response.ApiError;
 import com.socialpath.entity.User;
-import com.socialpath.entity.UserSession;
-import com.socialpath.exception.ForbiddenOperationException;
-import com.socialpath.exception.UserBannedException;
 import com.socialpath.security.CredentialsCheck;
 import com.socialpath.security.CurrentSession;
 import com.socialpath.security.CurrentUser;
-import com.socialpath.security.JwtTokenProvider;
-import com.socialpath.security.SecurityUser;
+import com.socialpath.service.PhoneVerificationService;
 import com.socialpath.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,13 +37,15 @@ public class AuthApiController {
 
     private final CredentialsCheck credentials;
     private final SessionService sessionService;
-    private final JwtTokenProvider jwtTokenProvider;
+    private final PhoneVerificationService phoneVerification;
+    private final Confirmations confirmations;
+    private final ApiSignIn signIn;
 
     /**
      * Signs in and opens a session.
      * @param body the login and password
      * @param request the sign-in request, for the address and client name
-     * @return the session token and the account, or 401
+     * @return the session token and the account, 401, or 403 with the phone code to enter first
      */
     @PostMapping("/login")
     public ResponseEntity<Object> login(@RequestBody LoginRequest body, HttpServletRequest request) {
@@ -61,16 +58,11 @@ public class AuthApiController {
         }
         User user = found.get();
         if (CredentialsCheck.needsPhoneConfirmation(user)) {
-            throw new ForbiddenOperationException("Confirm your phone number on the website first");
+            // The password was right, so the code may go out (or the recent one is kept).
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ConfirmationRequired(
+                    "Confirm your phone number first", confirmations.describe(phoneVerification.requestCode(user))));
         }
-        if (!SecurityUser.fromUser(user).isEnabled()) {
-            throw new UserBannedException("Account is banned");
-        }
-        UserSession session = sessionService.open(user.getLogin(), request.getRemoteAddr(),
-                request.getHeader(HttpHeaders.USER_AGENT));
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(new LoginResponse(jwtTokenProvider.createToken(session), UserSummary.from(user)));
+        return signIn.complete(user, request);
     }
 
     /**

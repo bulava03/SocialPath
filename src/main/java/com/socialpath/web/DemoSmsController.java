@@ -61,7 +61,7 @@ public class DemoSmsController {
      * @param e164 the number
      * @return the address of the page
      */
-    static String inboxLink(String e164) {
+    public static String inboxLink(String e164) {
         // The + has to be written as %2B: in a query a bare + reads as a space.
         return "/dev/sms?phone=" + URLEncoder.encode(e164, StandardCharsets.UTF_8);
     }

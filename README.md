@@ -107,11 +107,28 @@ carries a fresh token in the `X-Auth-Token` header.
 | `POST /api/auth/login` | Sign in with `{"login", "password"}` |
 | `GET /api/auth/me` | The signed-in user |
 | `POST /api/auth/logout` | End the session |
-| `GET /api/users/{login}/posts?before=` | A portion of a user's feed |
-| `GET /api/posts/{id}/replies?before=` | A portion of the replies to a post or comment |
+| `POST /api/registrations`, then `/{id}/confirm`, `/{id}/resend`, `DELETE /{id}` | Sign up and enter the phone code |
+| `GET /api/reference` | Countries, phone codes, group topics |
+| `GET /api/users/{login}`, `/friends`, `/groups` | A user's page and lists |
+| `PUT`, `DELETE /api/users/{login}/friendship` | Send or accept a request; unfriend, cancel or decline |
+| `GET /api/me/friend-requests` | Who asks to be friends |
+| `GET /api/users/{login}/posts?before=`, `GET /api/groups/{id}/posts?before=` | A portion of a feed |
+| `GET .../posts/latest` | The newest post by someone else |
+| `POST /api/posts`, `GET`, `DELETE /api/posts/{id}` | Publish (with photos or a video), read and delete |
+| `GET`, `POST /api/posts/{id}/replies` | A portion of the replies; reply |
+| `POST /api/groups`, `GET`, `POST /api/groups/{id}` | Create, read and edit a group |
+| `PUT`, `DELETE /api/groups/{id}/membership` | Join and leave |
+| `GET /api/groups/{id}/members`, `DELETE /members/{login}` | Members |
+| `PUT`, `DELETE /api/groups/{id}/admins/{login}` | Appoint and demote admins |
+| `GET /api/search?text=` | People and groups |
+| `GET`, `POST /api/me/profile` | Personal information |
+| `POST /api/me/password` | Change the password |
+| `GET /api/me/contacts`, `POST /phone/code`, `/phone/confirm`, `/email/link` | Confirm the phone and email |
+| `GET`, `DELETE /api/me/sessions`, `DELETE /api/me/sessions/{id}` | Signed-in devices |
 
 Portions continue with `before` set to `nextBefore` of the previous one.
-Errors are `{"error": "..."}` with a matching HTTP status.
+Requests with files are `multipart/form-data`, the others JSON. Errors are
+`{"error": "..."}` with a matching HTTP status.
 
 ## Desktop client
 

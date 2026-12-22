@@ -3,6 +3,7 @@ package com.socialpath;
 import com.socialpath.dto.response.FeedPage;
 import com.socialpath.dto.response.PublicationPresentable;
 import com.socialpath.dto.response.RepliesPage;
+import com.socialpath.entity.PhoneCode;
 import com.socialpath.entity.Publication;
 import com.socialpath.entity.User;
 import com.socialpath.security.JwtTokenFilter;
@@ -64,6 +65,10 @@ class ApiTest extends ApiTestSupport {
         user("pending").setPendingSince(LocalDateTime.now());
         user("older").setPhone("+12015550177");
         user("banned").setBan(LocalDateTime.now().plusDays(1));
+
+        PhoneCode code = new PhoneCode("older");
+        code.setPhone("+12015550177");
+        when(phoneVerification.requestCode(any(User.class))).thenReturn(code);
 
         for (String login : List.of("pending", "older", "banned")) {
             mvc.perform(login(credentials(login, "right")))

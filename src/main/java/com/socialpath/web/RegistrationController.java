@@ -5,12 +5,11 @@ import com.socialpath.entity.PhoneCode;
 import com.socialpath.entity.User;
 import com.socialpath.dto.request.RegistrationForm;
 import com.socialpath.security.SignIn;
-import com.socialpath.service.EmailVerificationService;
+import com.socialpath.service.RegistrationService;
 import com.socialpath.service.PhoneVerificationService;
 import com.socialpath.service.PhoneVerificationService.Outcome;
 import com.socialpath.sms.DemoSmsGateway;
 import com.socialpath.validation.PhoneNumbers;
-import com.socialpath.validation.ValidationResult;
 import com.socialpath.service.CountryService;
 import com.socialpath.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,7 +46,7 @@ public class RegistrationController {
     private final UserService userService;
     private final CountryService countryService;
     private final PhoneVerificationService phoneVerification;
-    private final EmailVerificationService emailVerification;
+    private final RegistrationService registration;
     private final DemoSmsGateway demoSms;
     private final SignIn signIn;
 
@@ -70,25 +68,14 @@ public class RegistrationController {
 
     @PostMapping("/registration")
     public String registration(RegistrationForm form, Model model) {
-        if (userService.findByLogin(form.getLogin()) != null) {
+        PhoneCode code;
+        try {
+            code = registration.register(form);
+        } catch (IllegalArgumentException e) {
             model.addAttribute("User", form);
-            model.addAttribute("errorText", "This login is already taken.");
+            model.addAttribute("errorText", e.getMessage());
             return "registration/registration";
         }
-
-        ValidationResult validation = userService.validateRegistration(form);
-        if (!validation.isSuccess()) {
-            model.addAttribute("User", form);
-            model.addAttribute("errorText", validation.getMessage());
-            return "registration/registration";
-        }
-
-        User user = form.toUser();
-        user.setCountry(countryService.resolve(form.getCountryCode()));
-        user.setPendingSince(LocalDateTime.now());
-        userService.addUser(user);
-
-        PhoneCode code = phoneVerification.requestCode(user);
         return confirmPage(code.getId(), "");
     }
 
@@ -100,7 +87,7 @@ public class RegistrationController {
      */
     @GetMapping("/confirm")
     public String confirmation(@RequestParam(required = false) String id, Model model) {
-        return pendingCode(id)
+        return registration.pendingCode(id)
                 .map(code -> showConfirmation(code, model, ""))
                 .orElse("redirect:/");
     }
@@ -118,19 +105,14 @@ public class RegistrationController {
     @PostMapping("/confirm")
     public String confirm(@RequestParam String id, @RequestParam(required = false) String code, Model model,
                           HttpServletRequest request, HttpServletResponse response) {
-        Optional<PhoneCode> sent = pendingCode(id);
+        Optional<PhoneCode> sent = registration.pendingCode(id);
         if (sent.isEmpty()) {
             return "redirect:/";
         }
-        User user = userService.findByLogin(sent.get().getUserLogin());
-        boolean newAccount = user.getPendingSince() != null;
-        Outcome outcome = phoneVerification.confirm(sent.get(), code);
+        Outcome outcome = registration.confirm(sent.get(), code,
+                ServletUriComponentsBuilder.fromContextPath(request).toUriString());
         if (outcome == Outcome.CONFIRMED) {
-            if (newAccount) {
-                // The account exists now: time to confirm the email address too.
-                emailVerification.sendLink(user, ServletUriComponentsBuilder.fromContextPath(request).toUriString());
-            }
-            return signIn.complete(user.getLogin(), request, response);
+            return signIn.complete(sent.get().getUserLogin(), request, response);
         }
         return showConfirmation(sent.get(), model, PhoneCodeMessages.of(outcome, sent.get()));
     }
@@ -142,15 +124,11 @@ public class RegistrationController {
      */
     @PostMapping("/resend")
     public String resend(@RequestParam String id) {
-        Optional<PhoneCode> sent = pendingCode(id);
+        Optional<PhoneCode> sent = registration.pendingCode(id);
         if (sent.isEmpty()) {
             return "redirect:/";
         }
-        if (phoneVerification.secondsUntilResend(sent.get()) > 0) {
-            return confirmPage(id, "&wait");
-        }
-        phoneVerification.requestCode(userService.findByLogin(sent.get().getUserLogin()));
-        return confirmPage(id, "&resent");
+        return confirmPage(id, registration.resend(sent.get()) ? "&resent" : "&wait");
     }
 
     /**
@@ -161,7 +139,7 @@ public class RegistrationController {
      */
     @PostMapping("/cancel")
     public String cancel(@RequestParam String id) {
-        pendingCode(id).ifPresent(phoneVerification::cancelRegistration);
+        registration.pendingCode(id).ifPresent(phoneVerification::cancelRegistration);
         return "redirect:/registration";
     }
 
@@ -175,22 +153,6 @@ public class RegistrationController {
         model.addAttribute("demoInbox", demoSms.isInboxEnabled() ? DemoSmsController.inboxLink(code.getPhone()) : null);
         model.addAttribute("errorText", errorText);
         return "registration/confirm";
-    }
-
-    /**
-     * The code of an account whose number is not confirmed yet: a pending
-     * registration, or an account from before numbers were confirmed (sent
-     * here after its password was checked). A code for a new number of a
-     * confirmed account (from the Security page) is not accepted here: this
-     * page signs in without the password.
-     * @param id the code id from the request
-     * @return the code, if its registration is still pending
-     */
-    private Optional<PhoneCode> pendingCode(String id) {
-        return phoneVerification.find(id).filter(code -> {
-            User user = userService.findByLogin(code.getUserLogin());
-            return user != null && (user.getPendingSince() != null || !user.isPhoneVerified());
-        });
     }
 
     private static String confirmPage(String id, String note) {

@@ -1,6 +1,7 @@
 package com.socialpath.web.rest.api;
 
 import com.socialpath.dto.api.PostPage;
+import com.socialpath.dto.api.RepliesResponse;
 import com.socialpath.dto.response.FeedPage;
 import com.socialpath.dto.response.LatestActivity;
 import com.socialpath.dto.response.RepliesPage;
@@ -72,12 +73,11 @@ public class FeedApiController {
      * @return the replies, their own replies only counted
      */
     @GetMapping("/posts/{id}/replies")
-    public PostPage replies(@PathVariable Long id, @RequestParam(required = false) Long before) {
+    public RepliesResponse replies(@PathVariable Long id, @RequestParam(required = false) Long before) {
         if (commentsService.findById(id) == null) {
             throw new ResourceNotFoundException("Post not found");
         }
-        RepliesPage page = commentsService.loadReplies(id, before);
-        return PostPage.of(page.replies(), page.nextBefore());
+        return RepliesResponse.from(commentsService.loadReplies(id, before));
     }
 
     private User requireUser(String login) {
