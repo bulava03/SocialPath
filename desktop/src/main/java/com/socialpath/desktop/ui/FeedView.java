@@ -116,7 +116,7 @@ class FeedView extends VBox {
         end.getStyleClass().remove("empty-note");
         State state = model.stateProperty().get();
         if (state == State.LOADING) {
-            note(Ui.label("Loading…", "muted"));
+            note(Ui.spinner());
         } else if (state == State.FAILED) {
             note(Ui.label("Could not load more posts."), Ui.button("Retry", "soft", model::loadMore));
         } else if (state == State.END && model.posts().isEmpty()) {

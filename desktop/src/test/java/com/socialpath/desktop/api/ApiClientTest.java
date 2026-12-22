@@ -137,21 +137,13 @@ class ApiClientTest {
     }
 
     @Test
-    void checkServer_ApiSaysNobodyIsSignedIn_IsSocialPath() {
-        answerWith(401, "{\"error\":\"Unauthorized\"}");
-
-        assertDoesNotThrow(client::checkServer);
-    }
-
-    @Test
-    void checkServer_AnythingElse_IsNotSocialPath() {
-        // Another site's page, its own 401 and 404, and a redirect, as from a SocialPath without the API.
-        Object[][] answers = {{200, "<html></html>"}, {401, "<html></html>"}, {404, "{\"error\":\"Not found\"}"},
-                                 {302, ""}, {401, "{}"}, {200, "null"}};
+    void answerThatIsNotFromTheApi_Unavailable() {
+        // Another site's page, its own 401, and a redirect, as from a SocialPath without the API.
+        Object[][] answers = {{200, "<html></html>"}, {401, "<html></html>"}, {302, ""}, {401, "{}"}, {200, "null"}};
         for (Object[] other : answers) {
             answerWith((int) other[0], (String) other[1]);
 
-            assertThrows(ServerUnavailableException.class, client::checkServer, other[0] + " " + other[1]);
+            assertThrows(ServerUnavailableException.class, client::me, other[0] + " " + other[1]);
         }
     }
 
@@ -159,8 +151,8 @@ class ApiClientTest {
     void serverIsOff_Unavailable() {
         server.stop(0);
 
-        Exception error = assertThrows(ServerUnavailableException.class, client::checkServer);
-        assertEquals("Could not connect to the server.", error.getMessage());
+        Exception error = assertThrows(ServerUnavailableException.class, client::me);
+        assertEquals("Could not connect to SocialPath. Check your internet connection.", error.getMessage());
     }
 
     @Test

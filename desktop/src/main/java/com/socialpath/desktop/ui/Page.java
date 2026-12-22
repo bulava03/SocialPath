@@ -36,7 +36,7 @@ class Page extends StackPane {
     }
 
     final <T> void load(Callable<T> request, Function<T, Node> content) {
-        show(notice(Ui.label("Loading…")));
+        show(notice(Ui.spinner()));
         session.run(request, answer -> show(content.apply(answer)), error -> show(notice(Ui.label(error),
                 Ui.button("Retry", "soft", () -> load(request, content)))));
     }

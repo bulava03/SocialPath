@@ -219,6 +219,17 @@
     -fx-background-color: transparent;
 }
 
+.progress-indicator {
+    -fx-progress-color: -sp-brand;
+}
+
+.waiting {
+    -fx-background-color: rgba(255, 255, 255, 0.96);
+    -fx-background-radius: 14px;
+    -fx-max-width: 92px;
+    -fx-max-height: 92px;
+}
+
 /* ---------- forms ---------- */
 .form-grid {
     -fx-hgap: 18px;

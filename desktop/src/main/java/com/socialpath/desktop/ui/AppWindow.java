@@ -5,55 +5,51 @@ import com.socialpath.desktop.api.ApiException;
 import com.socialpath.desktop.api.RegistrationApi;
 import com.socialpath.desktop.model.Confirmation;
 import com.socialpath.desktop.model.UserSummary;
-import com.socialpath.desktop.settings.AppSettings;
 import com.socialpath.desktop.settings.SavedSession;
 import com.socialpath.desktop.settings.ServerAddress;
 import javafx.scene.Node;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 
 import java.util.function.Consumer;
 
-/** What the window shows: choosing the server, signing in or up, or the pages of the signed-in user. */
+/** What the window shows: signing in or up, or the pages of the signed-in user. */
 public class AppWindow extends StackPane {
 
     private static final double NARROW = 440;
     private static final double WIDE = 640;
 
-    private final AppSettings settings;
-    private final SavedSession savedSession;
     private final BackgroundTasks tasks;
     private final Consumer<String> browser;
-    private ServerAddress server;
-    private ApiClient client;
+    private final ApiClient client;
     private MainView main;
 
     /**
      * Creates the window's content.
-     * @param settings the settings
+     * @param server the server
      * @param savedSession the session kept from the last time
      * @param tasks runs requests
      * @param browser opens an address in the default browser
      */
-    public AppWindow(AppSettings settings, SavedSession savedSession, BackgroundTasks tasks,
+    public AppWindow(ServerAddress server, SavedSession savedSession, BackgroundTasks tasks,
                      Consumer<String> browser) {
-        this.settings = settings;
-        this.savedSession = savedSession;
+        this.client = new ApiClient(server, savedSession.token(server).orElse(null),
+                token -> savedSession.save(server, token));
         this.tasks = tasks;
         this.browser = browser;
     }
 
-    /** Continues where the user left: signed in, at the sign-in screen, or, the first time, at the server choice. */
+    /** Continues where the user left: signed in, or at the sign-in screen. */
     public void open() {
-        if (!settings.hasServer()) {
-            chooseServer();
-            return;
-        }
-        connect(settings.server());
         if (!client.hasToken()) {
             signIn(null);
             return;
         }
-        show(new GuestPage(NARROW, Ui.label("Signing in…", "form-title")));
+        StackPane plate = new StackPane(Ui.spinner());
+        plate.getStyleClass().add("waiting");
+        BorderPane waiting = new BorderPane(plate);
+        waiting.getStyleClass().add("page");
+        show(waiting);
         tasks.run(client::me, this::showMain, this::failToContinue);
     }
 
@@ -63,12 +59,6 @@ public class AppWindow extends StackPane {
             main.close();
             main = null;
         }
-    }
-
-    private void connect(ServerAddress address) {
-        server = address;
-        client = new ApiClient(address, savedSession.token(address).orElse(null),
-                token -> savedSession.save(address, token));
     }
 
     private void failToContinue(Exception error) {
@@ -81,22 +71,11 @@ public class AppWindow extends StackPane {
         FormMessage message = new FormMessage();
         message.error(Ui.messageOf(error));
         show(new GuestPage(NARROW, Ui.label("SocialPath is not available", "form-title"),
-                Ui.label(server.toString(), "form-subtitle"), message, retry,
-                Ui.link("Change server", this::chooseServer)));
-    }
-
-    private void chooseServer() {
-        ServerViewModel model = new ServerViewModel(settings, address -> new ApiClient(address).checkServer(), tasks);
-        model.stateProperty().addListener((property, before, now) -> {
-            if (now == ServerViewModel.State.CONNECTED) {
-                open();
-            }
-        });
-        show(new ServerView(model));
+                message, retry));
     }
 
     private void signIn(String notice) {
-        show(new GuestPage(NARROW, new LoginView(client, tasks, server, notice, new LoginView.Exits() {
+        show(new GuestPage(NARROW, new LoginView(client, tasks, notice, new LoginView.Exits() {
             @Override
             public void signedIn(UserSummary user) {
                 showMain(user);
@@ -110,11 +89,6 @@ public class AppWindow extends StackPane {
             @Override
             public void signUp() {
                 AppWindow.this.signUp();
-            }
-
-            @Override
-            public void changeServer() {
-                chooseServer();
             }
         })));
     }

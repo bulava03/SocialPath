@@ -70,7 +70,7 @@ final class SecurityPage extends VBox {
     }
 
     private void loadContacts(java.util.function.Consumer<Contacts> show, String notice) {
-        content.getChildren().setAll(Ui.label("Loading…", "muted"));
+        content.getChildren().setAll(Ui.spinner());
         session.run(() -> session.account().contacts(), contacts -> {
             if (notice.isEmpty()) {
                 message.clear();
@@ -155,7 +155,7 @@ final class SecurityPage extends VBox {
     }
 
     private void loadSessions() {
-        content.getChildren().setAll(Ui.label("Loading…", "muted"));
+        content.getChildren().setAll(Ui.spinner());
         session.run(() -> session.account().sessions(), this::showSessions, this::showFailure);
     }
 

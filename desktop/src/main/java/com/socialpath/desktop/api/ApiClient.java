@@ -33,10 +33,10 @@ public class ApiClient {
     /** The status of a request that needs signing in (again). */
     public static final int UNAUTHORIZED = 401;
     /** The system's name makes the session recognisable on the security page. */
-    private static final String USER_AGENT = "SocialPathDesktop/0.1 (" + System.getProperty("os.name") + ")";
+    private static final String USER_AGENT = "SocialPathDesktop/1.0 (" + System.getProperty("os.name") + ")";
     /** Carries a new token when the server extends the session. */
     private static final String REFRESHED_TOKEN = "X-Auth-Token";
-    private static final String NOT_SOCIALPATH = "SocialPath was not found at this address.";
+    private static final String NO_API = "SocialPath is not available right now.";
 
     private final ServerAddress server;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -89,20 +89,6 @@ public class ApiClient {
 
     public boolean hasToken() {
         return token != null;
-    }
-
-    /**
-     * Checks that a SocialPath server with the API answers at the address:
-     * asked who is signed in, it says nobody is, in the API's own words.
-     */
-    public void checkServer() {
-        try {
-            me();
-        } catch (ApiException e) {
-            if (e.getStatus() != UNAUTHORIZED) {
-                throw new ServerUnavailableException(NOT_SOCIALPATH, e);
-            }
-        }
     }
 
     /**
@@ -249,7 +235,7 @@ public class ApiClient {
         try {
             response = http.send(request.build(), handler);
         } catch (IOException e) {
-            throw new ServerUnavailableException("Could not connect to the server.", e);
+            throw new ServerUnavailableException("Could not connect to SocialPath. Check your internet connection.", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ServerUnavailableException("The request was interrupted.", e);
@@ -277,7 +263,7 @@ public class ApiClient {
     private ApiException refusal(HttpResponse<String> response) {
         Failure failure = read(response, Failure.class);
         if (failure.error() == null) {
-            throw new ServerUnavailableException(NOT_SOCIALPATH);
+            throw new ServerUnavailableException(NO_API);
         }
         return failure.confirmation() == null ? new ApiException(response.statusCode(), failure.error())
                 : new ConfirmationRequiredException(response.statusCode(), failure.error(), failure.confirmation());
@@ -292,10 +278,10 @@ public class ApiClient {
         try {
             value = json.readValue(response.body(), type);
         } catch (JacksonException e) {
-            throw new ServerUnavailableException(NOT_SOCIALPATH, e);
+            throw new ServerUnavailableException(NO_API, e);
         }
         if (value == null) {
-            throw new ServerUnavailableException(NOT_SOCIALPATH);
+            throw new ServerUnavailableException(NO_API);
         }
         return value;
     }
