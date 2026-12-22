@@ -3,9 +3,14 @@ package com.socialpath.desktop.ui;
 import com.socialpath.desktop.api.ApiClient;
 import com.socialpath.desktop.api.ApiException;
 import com.socialpath.desktop.api.RegistrationApi;
+import com.socialpath.desktop.api.ServerUnavailableException;
+import com.socialpath.desktop.api.ThemeApi;
 import com.socialpath.desktop.model.Confirmation;
+import com.socialpath.desktop.model.Themes;
 import com.socialpath.desktop.model.UserSummary;
+import com.socialpath.desktop.settings.DeviceTheme;
 import com.socialpath.desktop.settings.SavedSession;
+import com.socialpath.desktop.settings.SavedTheme;
 import com.socialpath.desktop.settings.ServerAddress;
 import javafx.scene.Node;
 import javafx.scene.layout.BorderPane;
@@ -22,21 +27,40 @@ public class AppWindow extends StackPane {
     private final BackgroundTasks tasks;
     private final Consumer<String> browser;
     private final ApiClient client;
+    private final Backdrop backdrop = new Backdrop();
+    private final ThemeKeeper themes;
     private MainView main;
+
+    /**
+     * What the main screen starts with.
+     * @param user the account
+     * @param themes its themes, or null when they could not be loaded
+     * @param deviceIsDark how the computer is set
+     */
+    private record Start(UserSummary user, Themes themes, boolean deviceIsDark) {
+    }
 
     /**
      * Creates the window's content.
      * @param server the server
      * @param savedSession the session kept from the last time
+     * @param savedTheme the colors kept from the last time
      * @param tasks runs requests
      * @param browser opens an address in the default browser
      */
-    public AppWindow(ServerAddress server, SavedSession savedSession, BackgroundTasks tasks,
+    public AppWindow(ServerAddress server, SavedSession savedSession, SavedTheme savedTheme, BackgroundTasks tasks,
                      Consumer<String> browser) {
         this.client = new ApiClient(server, savedSession.token(server).orElse(null),
                 token -> savedSession.save(server, token));
         this.tasks = tasks;
         this.browser = browser;
+        themes = new ThemeKeeper(new ThemePainter(this, backdrop), tasks, savedTheme);
+        getChildren().add(backdrop);
+    }
+
+    /** The window has come to the front: the computer may have been set to dark or light meanwhile. */
+    public void activated() {
+        themes.followDevice();
     }
 
     /** Continues where the user left: signed in, or at the sign-in screen. */
@@ -45,12 +69,13 @@ public class AppWindow extends StackPane {
             signIn(null);
             return;
         }
+        themes.beginAsBefore();
         StackPane plate = new StackPane(Ui.spinner());
         plate.getStyleClass().add("waiting");
         BorderPane waiting = new BorderPane(plate);
         waiting.getStyleClass().add("page");
         show(waiting);
-        tasks.run(client::me, this::showMain, this::failToContinue);
+        tasks.run(() -> start(client.me()), this::showMain, this::failToContinue);
     }
 
     /** Stops what the shown page keeps running. */
@@ -78,7 +103,7 @@ public class AppWindow extends StackPane {
         show(new GuestPage(NARROW, new LoginView(client, tasks, notice, new LoginView.Exits() {
             @Override
             public void signedIn(UserSummary user) {
-                showMain(user);
+                enter(user);
             }
 
             @Override
@@ -107,11 +132,32 @@ public class AppWindow extends StackPane {
 
     private void confirm(Confirmation confirmation) {
         show(new GuestPage(NARROW, new ConfirmView(new RegistrationApi(client), confirmation, tasks,
-                path -> browser.accept(client.link(path)), this::showMain, () -> signIn(null))));
+                path -> browser.accept(client.link(path)), this::enter, () -> signIn(null))));
     }
 
-    private void showMain(UserSummary user) {
-        Session session = new Session(client, user, tasks, browser, this::sessionEnded);
+    // The theme comes with the account, so the pages appear in it at once.
+    private Start start(UserSummary user) {
+        try {
+            return new Start(user, new ThemeApi(client).themes(), DeviceTheme.isDark());
+        } catch (ApiException | ServerUnavailableException e) {
+            return new Start(user, null, false);
+        }
+    }
+
+    private void enter(UserSummary user) {
+        setDisable(true);
+        tasks.run(() -> start(user), start -> {
+            setDisable(false);
+            showMain(start);
+        }, error -> {
+            setDisable(false);
+            showMain(new Start(user, null, false));
+        });
+    }
+
+    private void showMain(Start start) {
+        Session session = new Session(client, start.user(), tasks, browser, this::sessionEnded);
+        themes.begin(session, start.themes(), start.deviceIsDark());
         MainView view = new MainView(session, this::signOut);
         show(view);
         main = view;
@@ -119,6 +165,7 @@ public class AppWindow extends StackPane {
 
     private void signOut() {
         close();
+        themes.end();
         ApiClient leaving = client;
         // Signed out here at once, whether or not the server can be told.
         tasks.run(() -> {
@@ -129,11 +176,12 @@ public class AppWindow extends StackPane {
 
     private void sessionEnded() {
         client.forgetToken();
+        themes.end();
         signIn("Your session has ended. Please sign in again.");
     }
 
     private void show(Node screen) {
         close();
-        getChildren().setAll(screen);
+        getChildren().setAll(backdrop, screen);
     }
 }

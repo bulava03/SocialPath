@@ -158,6 +158,10 @@ public class ApiClient {
         return read(send(authorized(path).PUT(HttpRequest.BodyPublishers.noBody())), type);
     }
 
+    <T> T put(String path, Object body, Class<T> type) {
+        return read(send(authorized(path).header("Content-Type", "application/json").PUT(json(body))), type);
+    }
+
     void put(String path) {
         send(authorized(path).PUT(HttpRequest.BodyPublishers.noBody()));
     }

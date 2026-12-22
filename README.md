@@ -34,6 +34,9 @@ GitHub Actions · Docker
 - **Security page** — password change, phone and email confirmation, and
   a list of active sessions (browser, system, IP, approximate location)
   where any other device can be signed out.
+- **Themes** — Classic, Dark, Ocean, Forest, Rose, or one of your own: main
+  color, a picture, a color or a photo behind the panels, transparency and
+  corners. The choice belongs to the account, or follows the device.
 - **Friends** — requests, accepting or declining, removal.
 - **Groups** — the creator owns the group and appoints admins from its
   members; admins moderate posts and members. A group has a topic,
@@ -124,6 +127,7 @@ carries a fresh token in the `X-Auth-Token` header.
 | `GET`, `POST /api/me/profile` | Personal information |
 | `POST /api/me/password` | Change the password |
 | `GET /api/me/contacts`, `POST /phone/code`, `/phone/confirm`, `/email/link` | Confirm the phone and email |
+| `GET`, `PUT /api/me/theme`, `POST /custom`, `GET /preview` | The theme, with its colors worked out |
 | `GET`, `DELETE /api/me/sessions`, `DELETE /api/me/sessions/{id}` | Signed-in devices |
 
 Portions continue with `before` set to `nextBefore` of the previous one.
@@ -164,7 +168,7 @@ Windows and macOS warn about an unknown developer at the first start.
 
 ## Database
 
-MySQL with 13 tables. The schema is versioned with Flyway migrations;
+MySQL with 14 tables. The schema is versioned with Flyway migrations;
 Hibernate never changes it (`ddl-auto=none`).
 
 - **`users`** — the login is the primary key: it never changes and is
@@ -190,6 +194,9 @@ Hibernate never changes it (`ddl-auto=none`).
   several accounts but confirmed by only one: a generated column holds it
   while it is confirmed (`NULL` otherwise) and has a unique key.
   `phone_codes` and `email_links` keep the pending code or link as a hash.
+- **`user_themes`** — one row per user: the chosen theme by name and the
+  settings of their own one. Kept out of `users`, which is loaded for every
+  author and friend on a page, while only the viewer's theme is needed.
 - **`user_sessions`** — one row per signed-in browser; the JWT carries its
   id. **`video_jobs`** — the queue of videos waiting for conversion.
   **`countries`** — ISO 3166 reference list.

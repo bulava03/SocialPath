@@ -13,9 +13,9 @@
     height: 140px;
     border-radius: 50%;
     object-fit: cover;
-    border: 4px solid #ffffff;
+    border: 4px solid var(--ring);
     box-shadow: var(--shadow-sm);
-    background-color: #ffffff;
+    background-color: var(--field);
     cursor: pointer;
     transition: box-shadow 0.15s;
 }
@@ -60,6 +60,7 @@
 /* Remove: the red twin of Change photo. */
 .avatar-button-secondary {
     background-color: var(--danger);
+    color: var(--text-on-danger);
 }
 
 .avatar-button-secondary:hover {

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- The appearance tab. Both forms work without the script; with it a theme
+     is shown as soon as it is chosen, and the user's own one as it is made. -->
+<th:block th:fragment="content">
+    <h1 class="form-title">Appearance</h1>
+    <p class="form-subtitle">Your theme follows your account: on the site and in the desktop app.</p>
+    <p class="form-notice" th:if="${param.saved}">Your theme has been saved.</p>
+    <p class="errortext errortext-top" id="theme-error" th:text="${errorText}"></p>
+
+    <form id="theme-form" method="post" action="/security/appearance/theme">
+        <label class="theme-device">
+            <input type="checkbox" id="theme-device" name="followDevice" value="true" th:checked="${mine.followDevice}">
+            <span>
+                <strong>Same as my device</strong>
+                <span class="form-hint">Classic when it is light, Dark when it is dark.</span>
+            </span>
+        </label>
+        <div class="theme-list" role="radiogroup" aria-label="Theme">
+            <label class="theme-choice" th:each="t : ${themes}">
+                <span class="theme-picture" aria-hidden="true" th:style="${t.css}">
+                    <span class="theme-bar"><span></span></span>
+                    <span class="theme-side"><span class="theme-face"></span><span class="theme-line theme-line-title"></span></span>
+                    <span class="theme-post">
+                        <span class="theme-line theme-line-title" style="top: 10px; width: 45%"></span>
+                        <span class="theme-line" style="top: 22px; right: 9px"></span>
+                        <span class="theme-line" style="top: 32px; width: 60%"></span>
+                        <span class="theme-button"></span>
+                    </span>
+                </span>
+                <span class="theme-name">
+                    <input type="radio" name="theme" th:value="${t.id}" th:id="'theme-' + ${t.id}"
+                           th:checked="${t.id == mine.theme and !mine.followDevice}">
+                    <span th:text="${t.label}">Classic</span>
+                </span>
+            </label>
+        </div>
+        <noscript><button class="btn btn-primary btn-block" type="submit">Use this theme</button></noscript>
+    </form>
+
+    <form id="custom-form" class="theme-custom" method="post" action="/security/appearance/custom"
+          enctype="multipart/form-data" th:hidden="${!customShown}">
+        <h2>Make it yours</h2>
+
+        <span class="name" id="base-label">Base</span>
+        <div class="theme-options" role="radiogroup" aria-labelledby="base-label">
+            <label class="theme-option"><input type="radio" name="dark" value="false" th:checked="${!mine.dark}"><span>Light</span></label>
+            <label class="theme-option"><input type="radio" name="dark" value="true" th:checked="${mine.dark}"><span>Dark</span></label>
+        </div>
+
+        <span class="name" id="accent-label">Main color</span>
+        <div class="theme-options" role="group" aria-labelledby="accent-label" data-colors="accent">
+            <label class="theme-dot" th:each="c : ${ {'Orange #e37f22', 'Red #c8423b', 'Pink #c4447c', 'Violet #7a62c9', 'Blue #2f78c4', 'Teal #4fb3a5', 'Green #5d9a4c'} }"
+                   th:with="part=${#strings.arraySplit(c, ' ')}">
+                <input type="radio" name="accentDot" th:value="${part[1]}" th:attr="aria-label=${part[0]}"
+                       th:checked="${#strings.equalsIgnoreCase(part[1], mine.accent)}">
+                <span th:style="'background-color:' + ${part[1]}"></span>
+            </label>
+            <label class="theme-any">Any other <input type="color" id="accent" name="accent" th:value="${mine.accent}"></label>
+        </div>
+
+        <span class="name" id="background-label">Background</span>
+        <div class="theme-options" role="radiogroup" aria-labelledby="background-label">
+            <label class="theme-option" th:each="b : ${backgrounds}">
+                <input type="radio" name="background" th:value="${b}" th:checked="${b == mine.background}">
+                <span th:text="${b.label}">SocialPath picture</span>
+            </label>
+        </div>
+
+        <span class="name" id="fill-label" data-for="COLOR">Its color</span>
+        <div class="theme-options" role="group" aria-labelledby="fill-label" data-colors="fill" data-for="COLOR">
+            <label class="theme-dot" th:each="c : ${ {'Slate #22333b', 'Night #15181d', 'Plum #3c2a3f', 'Sand #d9cbb3', 'Mist #c5d3da', 'Snow #f1f3f4'} }"
+                   th:with="part=${#strings.arraySplit(c, ' ')}">
+                <input type="radio" name="fillDot" th:value="${part[1]}" th:attr="aria-label=${part[0]}"
+                       th:checked="${#strings.equalsIgnoreCase(part[1], mine.fill)}">
+                <span th:style="'background-color:' + ${part[1]}"></span>
+            </label>
+            <label class="theme-any">Any other <input type="color" id="fill" name="fill" th:value="${mine.fill}"></label>
+        </div>
+
+        <label class="name" for="photo" data-for="PHOTO">Photo</label>
+        <div data-for="PHOTO">
+            <input class="theme-photo" type="file" id="photo" name="photo" accept="image/*,.heic,.heif,.avif">
+            <p class="form-hint" th:if="${mine.photoId}">Without a new one, your last photo stays.</p>
+        </div>
+
+        <label class="name" for="panelOpacity">Solid panels</label>
+        <div class="theme-range">
+            <input type="range" id="panelOpacity" name="panelOpacity" min="75" max="100" th:value="${mine.panelOpacity}">
+            <output for="panelOpacity" data-unit="%" th:text="${mine.panelOpacity} + '%'"></output>
+        </div>
+
+        <label class="name" for="cornerRadius">Round corners</label>
+        <div class="theme-range">
+            <input type="range" id="cornerRadius" name="cornerRadius" min="0" max="28" th:value="${mine.cornerRadius}">
+            <output for="cornerRadius" data-unit=" px" th:text="${mine.cornerRadius} + ' px'"></output>
+        </div>
+
+        <p class="form-hint theme-whole">Text on buttons and links adjusts to your color, so it stays readable.</p>
+        <div class="theme-actions theme-whole">
+            <button class="btn btn-primary" type="submit">Save my theme</button>
+            <button class="btn-link" type="button" id="undo-theme" hidden>Undo changes</button>
+        </div>
+    </form>
+</th:block>
+</html>

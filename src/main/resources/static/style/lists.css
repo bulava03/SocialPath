@@ -46,14 +46,14 @@
     align-items: center;
     gap: 10px;
     margin: 0 0 12px 4px;
-    color: #ffffff;
+    color: var(--page-ink);
     font-size: 19px;
     font-weight: 700;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    text-shadow: var(--page-ink-shadow);
 }
 
 .list-section-title .list-count {
-    background-color: rgba(255, 255, 255, 0.85);
+    background-color: var(--surface);
     text-shadow: none;
 }
 
@@ -84,7 +84,7 @@
 
 .list-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 12px 32px rgba(20, 30, 45, 0.24);
+    box-shadow: var(--shadow), var(--shadow-sm);
 }
 
 .list-avatar {
@@ -92,7 +92,7 @@
     height: 64px;
     border-radius: 50%;
     object-fit: cover;
-    box-shadow: 0 0 0 3px #ffffff, var(--shadow-sm);
+    box-shadow: 0 0 0 3px var(--ring), var(--shadow-sm);
 }
 
 .list-body {

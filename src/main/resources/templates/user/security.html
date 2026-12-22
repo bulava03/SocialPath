@@ -9,12 +9,14 @@
     <link rel="stylesheet" href="/style/userIconStyle.css">
     <link rel="stylesheet" href="/style/forms.css">
     <link rel="stylesheet" href="/style/security.css">
+    <link rel="stylesheet" href="/style/appearance.css" th:if="${tab == 'appearance'}">
+    <th:block th:replace="~{shared/theme :: style}"></th:block>
 </head>
 <body>
 <div th:insert="~{shared/layout2 :: #layoutHeader}"></div>
 
 <main class="form-page">
-    <div class="security-page">
+    <div class="security-page" th:classappend="${tab == 'appearance'} ? 'security-page-wide'">
         <div class="form-card">
             <nav class="form-tabs" aria-label="Security">
                 <a href="/security/password" th:classappend="${tab == 'password'} ? 'active'"
@@ -27,6 +29,8 @@
                    th:attr="aria-current=${tab == 'sessions'} ? 'page'">
                     Sessions <span class="security-tab-count" th:text="${#lists.size(sessions)}">1</span>
                 </a>
+                <a href="/security/appearance" th:classappend="${tab == 'appearance'} ? 'active'"
+                   th:attr="aria-current=${tab == 'appearance'} ? 'page'">Appearance</a>
             </nav>
 
             <section th:if="${tab == 'password'}">
@@ -170,6 +174,8 @@
                     IP locations by <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>
                 </p>
             </section>
+
+            <section id="appearance" th:if="${tab == 'appearance'}" th:insert="~{user/appearance :: content}"></section>
         </div>
 
         <div class="form-footer"><a class="back-link with-icon" href="/user/authorisation">To my page</a></div>
@@ -180,5 +186,6 @@
     <p>&copy; <span th:text="${#dates.year(#dates.createNow())}"></span> - SocialPath</p>
 </footer>
 
+<script src="/script/appearance.js" th:if="${tab == 'appearance'}"></script>
 </body>
 </html>

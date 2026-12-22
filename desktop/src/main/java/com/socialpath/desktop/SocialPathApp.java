@@ -3,6 +3,7 @@ package com.socialpath.desktop;
 import atlantafx.base.theme.PrimerLight;
 import com.socialpath.desktop.settings.AppConfig;
 import com.socialpath.desktop.settings.SavedSession;
+import com.socialpath.desktop.settings.SavedTheme;
 import com.socialpath.desktop.ui.AppWindow;
 import com.socialpath.desktop.ui.BackgroundTasks;
 import javafx.application.Application;
@@ -26,6 +27,7 @@ public class SocialPathApp extends Application {
         Application.setUserAgentStylesheet(new PrimerLight().getUserAgentStylesheet());
 
         window = new AppWindow(AppConfig.server(), new SavedSession(AppConfig.folder().resolve("session.properties")),
+                new SavedTheme(AppConfig.folder().resolve("theme.json")),
                 tasks, address -> getHostServices().showDocument(address));
 
         // On a small screen the window takes what there is, with room for its title bar.
@@ -38,6 +40,11 @@ public class SocialPathApp extends Application {
         stage.setMinWidth(480);
         stage.setMinHeight(520);
         stage.setScene(scene);
+        stage.focusedProperty().addListener((property, before, focused) -> {
+            if (focused) {
+                window.activated();
+            }
+        });
         window.open();
         stage.show();
     }

@@ -3,6 +3,7 @@ package com.socialpath;
 import com.socialpath.entity.User;
 import com.socialpath.repository.GroupRepository;
 import com.socialpath.repository.UserRepository;
+import com.socialpath.repository.UserThemeRepository;
 import com.socialpath.service.CountryService;
 import com.socialpath.service.UserService;
 import com.socialpath.service.impl.UserServiceImpl;
@@ -33,7 +34,7 @@ class UserServiceFriendshipTest {
         userRepository = mock(UserRepository.class);
         service = new UserServiceImpl(
                 userRepository,
-                mock(GroupRepository.class),
+                mock(GroupRepository.class), mock(UserThemeRepository.class),
                 mock(Validator.class),
                 mock(PasswordEncoder.class),
                 mock(CountryService.class));

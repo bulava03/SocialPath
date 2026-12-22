@@ -5,6 +5,7 @@ import com.socialpath.entity.ContactVisibility;
 import com.socialpath.entity.User;
 import com.socialpath.repository.GroupRepository;
 import com.socialpath.repository.UserRepository;
+import com.socialpath.repository.UserThemeRepository;
 import com.socialpath.service.CountryService;
 import com.socialpath.service.UserService;
 import com.socialpath.service.impl.UserServiceImpl;
@@ -37,7 +38,7 @@ class UserServiceContactsTest {
         userRepository = mock(UserRepository.class);
         CountryService countries = mock(CountryService.class);
         when(countries.isValidCode(null)).thenReturn(true);
-        service = new UserServiceImpl(userRepository, mock(GroupRepository.class),
+        service = new UserServiceImpl(userRepository, mock(GroupRepository.class), mock(UserThemeRepository.class),
                 Validation.buildDefaultValidatorFactory().getValidator(), mock(PasswordEncoder.class), countries);
 
         anna = new User();
