@@ -53,6 +53,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/",
                                 "/auth/login",
+                                "/api/auth/login",
                                 "/registration",
                                 "/registration/registration",
                                 "/registration/confirm",

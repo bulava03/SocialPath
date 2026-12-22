@@ -95,6 +95,24 @@ Configuration comes from environment variables:
   detected from the file's first bytes, not from its name, and file paths
   are checked so that a crafted id can't leave the media folder.
 
+## REST API
+
+A JSON API for clients other than the browser. Sign-in returns a token to
+send as `Authorization: Bearer <token>`; it belongs to an ordinary session,
+listed on the security page. When a session is extended, the response
+carries a fresh token in the `X-Auth-Token` header.
+
+| Request | Purpose |
+|---|---|
+| `POST /api/auth/login` | Sign in with `{"login", "password"}` |
+| `GET /api/auth/me` | The signed-in user |
+| `POST /api/auth/logout` | End the session |
+| `GET /api/users/{login}/posts?before=` | A portion of a user's feed |
+| `GET /api/posts/{id}/replies?before=` | A portion of the replies to a post or comment |
+
+Portions continue with `before` set to `nextBefore` of the previous one.
+Errors are `{"error": "..."}` with a matching HTTP status.
+
 ## Database
 
 MySQL with 13 tables. The schema is versioned with Flyway migrations;

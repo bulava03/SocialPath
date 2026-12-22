@@ -20,10 +20,14 @@ import java.util.Optional;
 /**
  * Authenticates a request by its session token: the token must be validly
  * signed and its session must still exist. A session in use is extended, and
- * the browser then receives a token with the new expiry.
+ * the client then receives a token with the new expiry: a browser in its
+ * cookie, an API client in the {@link #REFRESHED_TOKEN} header.
  */
 @Component
 public class JwtTokenFilter extends GenericFilterBean {
+    /** The response header with a fresh token for an API client. */
+    public static final String REFRESHED_TOKEN = "X-Auth-Token";
+
     private final JwtTokenProvider jwtTokenProvider;
     private final SessionService sessionService;
     private final AuthCookie authCookie;
@@ -61,7 +65,11 @@ public class JwtTokenFilter extends GenericFilterBean {
         request.setAttribute(CurrentSession.ATTRIBUTE, session.getId());
 
         if (sessionService.touch(session, request.getRemoteAddr())) {
-            response.addHeader(HttpHeaders.SET_COOKIE, authCookie.issue(session));
+            if (jwtTokenProvider.hasBearerToken(request)) {
+                response.setHeader(REFRESHED_TOKEN, jwtTokenProvider.createToken(session));
+            } else {
+                response.addHeader(HttpHeaders.SET_COOKIE, authCookie.issue(session));
+            }
         }
     }
 }

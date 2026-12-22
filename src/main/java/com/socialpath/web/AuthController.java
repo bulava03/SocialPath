@@ -3,17 +3,15 @@ package com.socialpath.web;
 import com.socialpath.entity.PhoneCode;
 import com.socialpath.entity.User;
 import com.socialpath.security.AuthCookie;
+import com.socialpath.security.CredentialsCheck;
 import com.socialpath.security.CurrentSession;
 import com.socialpath.security.SignIn;
 import com.socialpath.service.PhoneVerificationService;
 import com.socialpath.service.SessionService;
-import com.socialpath.service.UserService;
-import com.socialpath.validation.PhoneNumbers;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,10 +35,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequiredArgsConstructor
 public class AuthController {
 
-    private final UserService userService;
+    private final CredentialsCheck credentials;
     private final SessionService sessionService;
     private final AuthCookie authCookie;
-    private final PasswordEncoder passwordEncoder;
     private final SignIn signIn;
     private final PhoneVerificationService phoneVerification;
 
@@ -58,15 +55,14 @@ public class AuthController {
     @PostMapping("/login")
     public String login(@RequestParam String login, @RequestParam String password, Model model,
                         HttpServletRequest httpRequest, HttpServletResponse response) {
-        User user = findAccount(login);
+        User user = credentials.check(login, password).orElse(null);
 
-        if (user == null || !passwordEncoder.matches(password, user.getPassword())) {
-            // One message for every case, so the form does not tell which logins or numbers have accounts.
+        if (user == null) {
             model.addAttribute("login", login);
-            model.addAttribute("errorText", "Incorrect login or password");
+            model.addAttribute("errorText", CredentialsCheck.REFUSED);
             return "home/index";
         }
-        if (user.getPendingSince() != null || !user.isPhoneVerified() && user.getPhone() != null) {
+        if (CredentialsCheck.needsPhoneConfirmation(user)) {
             // A registration still waiting for its phone code, or an account
             // from before numbers were confirmed: the number is confirmed
             // first. A code is sent (or the recent one kept).
@@ -74,31 +70,6 @@ public class AuthController {
             return "redirect:/registration/confirm?id=" + code.getId();
         }
         return signIn.complete(user.getLogin(), httpRequest, response);
-    }
-
-    /**
-     * The account for what was typed in the login field. Something starting
-     * with + is read as a phone number, something with @ as an email
-     * address; either counts only once confirmed (an unconfirmed one may be
-     * typed by several accounts). Anything else, or a number or address
-     * nobody has confirmed, is looked up as a login.
-     * @param typed the login field
-     * @return the account, or null
-     */
-    private User findAccount(String typed) {
-        String input = typed.strip();
-        if (input.startsWith("+")) {
-            User byPhone = PhoneNumbers.toE164(null, input).map(userService::findByVerifiedPhone).orElse(null);
-            if (byPhone != null) {
-                return byPhone;
-            }
-        } else if (input.contains("@")) {
-            User byEmail = userService.findByVerifiedEmail(input);
-            if (byEmail != null) {
-                return byEmail;
-            }
-        }
-        return userService.findByLogin(input);
     }
 
     /**

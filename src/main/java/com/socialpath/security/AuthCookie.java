@@ -34,8 +34,7 @@ public class AuthCookie {
      */
     public String issue(UserSession session) {
         Instant expiresAt = session.getExpiresAt().atZone(ZoneId.systemDefault()).toInstant();
-        String token = jwtTokenProvider.createToken(session.getUserLogin(), session.getId(), expiresAt);
-        return build(token, Duration.between(Instant.now(), expiresAt));
+        return build(jwtTokenProvider.createToken(session), Duration.between(Instant.now(), expiresAt));
     }
 
     /**
