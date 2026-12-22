@@ -1,0 +1,23 @@
+package com.socialpath.desktop.ui;
+
+/** The parts of the Security page. */
+enum SecurityTab {
+    /** Changing the password. */
+    PASSWORD("Password"),
+    /** Confirming the phone number. */
+    PHONE("Phone"),
+    /** Confirming the email address. */
+    EMAIL("Email"),
+    /** Signed-in devices. */
+    SESSIONS("Sessions");
+
+    private final String title;
+
+    SecurityTab(String title) {
+        this.title = title;
+    }
+
+    String title() {
+        return title;
+    }
+}

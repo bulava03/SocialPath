@@ -30,6 +30,18 @@ public class AppSettings {
     }
 
     /**
+     * Whether a server was chosen before.
+     * @return false on the first start
+     */
+    public boolean hasServer() {
+        try {
+            return load().getProperty(SERVER) != null;
+        } catch (IOException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /**
      * The saved server.
      * @return its address, or the local server when none is saved or the file cannot be used
      */
