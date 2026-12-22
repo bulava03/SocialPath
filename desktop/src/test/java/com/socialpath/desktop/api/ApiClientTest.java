@@ -1,16 +1,24 @@
 package com.socialpath.desktop.api;
 
+import com.socialpath.desktop.model.Friendship;
+import com.socialpath.desktop.model.UserSummary;
 import com.socialpath.desktop.settings.ServerAddress;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,6 +32,10 @@ class ApiClientTest {
     private static final String ANNA = "{\"login\":\"anna\",\"firstName\":\"Anna\",\"lastName\":null,"
             + "\"imageId\":null,\"addedLater\":1}";
 
+    @TempDir
+    private Path folder;
+
+    private final List<String> savedTokens = new ArrayList<>();
     private HttpServer server;
     private ApiClient client;
     private int status;
@@ -52,7 +64,8 @@ class ApiClientTest {
             exchange.close();
         });
         server.start();
-        client = new ApiClient(ServerAddress.parse("http://127.0.0.1:" + server.getAddress().getPort()));
+        client = new ApiClient(ServerAddress.parse("http://127.0.0.1:" + server.getAddress().getPort()), null,
+                savedTokens::add);
     }
 
     @AfterEach
@@ -148,5 +161,63 @@ class ApiClientTest {
 
         Exception error = assertThrows(ServerUnavailableException.class, client::checkServer);
         assertEquals("Could not connect to the server.", error.getMessage());
+    }
+
+    @Test
+    void everyNewToken_IsHandedOverForSaving() {
+        signIn();
+        answerWith(200, ANNA);
+        refreshedToken = "second";
+        client.me();
+        refreshedToken = null;
+        client.logout();
+
+        assertEquals(Arrays.asList("first", "second", null), savedTokens);
+    }
+
+    @Test
+    void login_PhoneNotConfirmed_CarriesTheConfirmation() {
+        answerWith(403, "{\"error\":\"Confirm your phone number first\",\"confirmation\":{\"id\":\"c1\","
+                + "\"phone\":\"+1 201-555-0123\",\"resendIn\":60,\"newAccount\":true,\"demoInbox\":null}}");
+
+        ConfirmationRequiredException error = assertThrows(ConfirmationRequiredException.class,
+                () -> client.login("anna", "pass"));
+        assertEquals("c1", error.getConfirmation().id());
+
+        answerWith(200, "{\"token\":\"first\",\"user\":" + ANNA + "}");
+        new RegistrationApi(client).confirm("c1", "123456");
+        assertEquals("POST /api/registrations/c1/confirm", receivedPath);
+        assertTrue(client.hasToken());
+    }
+
+    @Test
+    void loginsAndSearchText_AreEncodedInAddresses() {
+        PeopleApi people = new PeopleApi(client);
+        answerWith(200, "{\"status\":\"REQUEST_SENT\"}");
+        assertEquals(Friendship.REQUEST_SENT, people.befriend("a/b c?"));
+        assertEquals("PUT /api/users/a%2Fb%20c%3F/friendship", receivedPath);
+
+        answerWith(200, "{\"people\":[],\"groups\":[]}");
+        people.search("tea & \u0436");
+        assertEquals("GET /api/search?text=tea%20%26%20%D0%B6", receivedPath);
+    }
+
+    @Test
+    void publish_SendsTheTextAndTheFiles() throws IOException {
+        Path photo = Files.writeString(folder.resolve("my photo.png"), "PICTURE");
+        answerWith(201, "{\"id\":7,\"author\":{\"login\":\"anna\",\"name\":\"Anna\"},\"text\":\"Hi\","
+                + "\"createdAt\":\"2026-01-02T03:04:05Z\",\"media\":[\"m1\"],\"replies\":[],\"hiddenReplies\":0,"
+                + "\"nextReplies\":0}");
+
+        assertEquals(7, new PostsApi(client).publish(5L, "Hi \u0436", List.of(photo)).id());
+
+        assertEquals("POST /api/posts", receivedPath);
+        String boundary = received.getFirst("Content-Type").replace("multipart/form-data; boundary=", "--");
+        assertTrue(receivedBody.startsWith(boundary + "\r\n"));
+        assertTrue(receivedBody.endsWith(boundary + "--\r\n"));
+        assertTrue(receivedBody.contains("name=\"text\"\r\n\r\nHi \u0436\r\n"));
+        assertTrue(receivedBody.contains("name=\"media\"; filename=\"my photo.png\"\r\n"));
+        assertTrue(receivedBody.contains("\r\n\r\nPICTURE\r\n"));
+        assertTrue(receivedBody.contains("name=\"groupId\"\r\n\r\n5\r\n"));
     }
 }
