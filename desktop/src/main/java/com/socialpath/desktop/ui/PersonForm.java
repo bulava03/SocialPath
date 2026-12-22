@@ -74,8 +74,8 @@ class PersonForm extends GridPane {
         day.setPrefWidth(70);
         day.setMinWidth(60);
         HBox.setHgrow(month, Priority.ALWAYS);
-        year.setPrefWidth(110);
-        year.setMinWidth(90);
+        year.setPrefWidth(120);
+        year.setMinWidth(110);
         row("Date of birth", new HBox(8, day, month, year));
         row("Country", country);
         row("Region", region);

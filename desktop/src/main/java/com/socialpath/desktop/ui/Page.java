@@ -1,5 +1,6 @@
 package com.socialpath.desktop.ui;
 
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.StackPane;
@@ -46,6 +47,8 @@ class Page extends StackPane {
         room.setAlignment(javafx.geometry.Pos.TOP_CENTER);
         scroll.setContent(room);
         scroll.setVvalue(0);
+        // Otherwise a field would take the focus, and the page would scroll to it.
+        Platform.runLater(scroll::requestFocus);
     }
 
     private static Node notice(Node... lines) {

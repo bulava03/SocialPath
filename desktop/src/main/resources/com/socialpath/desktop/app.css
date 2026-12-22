@@ -39,7 +39,7 @@
 .form-card {
     -fx-spacing: 8px;
     -fx-padding: 30px 36px 32px 36px;
-    -fx-background-color: rgba(255, 255, 255, 0.95);
+    -fx-background-color: rgba(255, 255, 255, 0.96);
     -fx-background-radius: 16px;
     -fx-effect: dropshadow(gaussian, rgba(20, 30, 45, 0.22), 28, 0, 0, 8);
 }
@@ -152,29 +152,30 @@
 }
 
 /* ---------- pages ---------- */
-.page-scroll, .page-scroll > .viewport, .page-scroll > .viewport > * {
+.page-scroll, .page-scroll:focused, .page-scroll > .viewport {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
+    -fx-border-width: 0;
 }
 
-.page-scroll > .viewport > .form-page {
+.form-page {
     -fx-padding: 24px 15px;
 }
 
-.page-scroll > .viewport > .page-room {
+.page-room {
     -fx-padding: 15px 15px 24px 15px;
 }
 
 .surface {
-    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-background-color: rgba(255, 255, 255, 0.96);
     -fx-background-radius: 16px;
 }
 
 .empty-note {
     -fx-alignment: center;
     -fx-padding: 34px 20px;
-    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-background-color: rgba(255, 255, 255, 0.96);
     -fx-background-radius: 16px;
 }
 
@@ -231,6 +232,10 @@
     -fx-border-color: rgba(0, 0, 0, 0.14);
     -fx-border-radius: 10px;
     -fx-font-size: 15px;
+}
+
+.option-box > .list-cell {
+    -fx-padding: 0 0 0 12px;
 }
 
 .code-field {
@@ -580,6 +585,11 @@
     -fx-spacing: 8px;
     -fx-padding: 12px 0 0 0;
     -fx-border-color: rgba(0, 0, 0, 0.08) transparent transparent transparent;
+}
+
+.list-actions .button {
+    -fx-font-size: 12px;
+    -fx-padding: 9px 5px;
 }
 
 /* ---------- security ---------- */
