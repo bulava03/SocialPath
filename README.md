@@ -113,6 +113,18 @@ carries a fresh token in the `X-Auth-Token` header.
 Portions continue with `before` set to `nextBefore` of the previous one.
 Errors are `{"error": "..."}` with a matching HTTP status.
 
+## Desktop client
+
+`desktop/` is a separate Maven project: a JavaFX program that works through
+the REST API. It is at an early stage: so far it connects to a server and
+remembers its address. Plain `http://` is accepted only for a server on the
+same computer.
+
+```bash
+./mvnw -f desktop/pom.xml javafx:run   # needs JDK 21 and a running server
+./mvnw -f desktop/pom.xml test
+```
+
 ## Database
 
 MySQL with 13 tables. The schema is versioned with Flyway migrations;

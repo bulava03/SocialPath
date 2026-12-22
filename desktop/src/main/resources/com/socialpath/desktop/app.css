@@ -1,0 +1,122 @@
+/* The site's look (static/style/layout.css and forms.css on the server) over
+   the AtlantaFX base theme. */
+.root {
+    -sp-brand: #e37f22;
+    -sp-brand-hover: #f08d2e;
+    -sp-brand-active: #c96d16;
+    -sp-brand-soft: rgba(227, 127, 34, 0.12);
+    -sp-danger: #c9302c;
+    -sp-danger-soft: rgba(201, 48, 44, 0.1);
+    -sp-text: #262626;
+    -sp-text-muted: #6b6b6b;
+
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 14px;
+}
+
+.page {
+    -fx-background-color: linear-gradient(to bottom, #6f889b, #4c6171);
+    -fx-padding: 15px;
+}
+
+.page-header {
+    -fx-alignment: center-left;
+    -fx-min-height: 56px;
+    -fx-padding: 0 22px;
+    -fx-background-color: linear-gradient(to right, -sp-brand, #ec9440);
+    -fx-background-radius: 16px;
+    -fx-effect: dropshadow(gaussian, rgba(20, 30, 45, 0.18), 24, 0, 0, 6);
+}
+
+.brand {
+    -fx-text-fill: white;
+    -fx-font-size: 23px;
+    -fx-font-weight: bold;
+}
+
+.form-card {
+    -fx-spacing: 8px;
+    -fx-padding: 30px 36px 32px 36px;
+    -fx-background-color: rgba(255, 255, 255, 0.95);
+    -fx-background-radius: 16px;
+    -fx-effect: dropshadow(gaussian, rgba(20, 30, 45, 0.22), 28, 0, 0, 8);
+}
+
+.form-title {
+    -fx-text-fill: -sp-text;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.form-subtitle {
+    -fx-text-fill: -sp-text-muted;
+    -fx-padding: 0 0 14px 0;
+}
+
+.field-name {
+    -fx-text-fill: -sp-text;
+    -fx-font-weight: bold;
+}
+
+.text-field {
+    -fx-min-height: 44px;
+    -fx-padding: 0 14px;
+    -fx-font-size: 15px;
+    -fx-text-fill: -sp-text;
+    -fx-highlight-fill: -sp-brand;
+    -fx-highlight-text-fill: white;
+    -fx-background-color: white;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10px;
+    -fx-border-color: rgba(0, 0, 0, 0.14);
+    -fx-border-radius: 10px;
+}
+
+.text-field:hover {
+    -fx-border-color: rgba(0, 0, 0, 0.26);
+}
+
+.text-field:focused {
+    -fx-border-color: -sp-brand;
+    -fx-effect: dropshadow(gaussian, rgba(227, 127, 34, 0.45), 6, 0.2, 0, 0);
+}
+
+.button.primary {
+    -fx-min-height: 42px;
+    -fx-background-color: -sp-brand;
+    -fx-background-insets: 0;
+    -fx-background-radius: 21px;
+    -fx-border-width: 0;
+    -fx-text-fill: white;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.button.primary:hover {
+    -fx-background-color: -sp-brand-hover;
+    -fx-effect: dropshadow(gaussian, rgba(227, 127, 34, 0.45), 14, 0, 0, 4);
+}
+
+.button.primary:armed {
+    -fx-background-color: -sp-brand-active;
+}
+
+.button.primary:focused {
+    -fx-border-color: -sp-brand-active;
+    -fx-border-width: 2px;
+    -fx-border-radius: 21px;
+}
+
+.form-message {
+    -fx-padding: 10px 14px;
+    -fx-background-color: -sp-brand-soft;
+    -fx-background-radius: 10px;
+    -fx-text-fill: -sp-brand-active;
+    -fx-font-weight: bold;
+}
+
+.form-message:failed {
+    -fx-background-color: -sp-danger-soft;
+    -fx-text-fill: -sp-danger;
+}
