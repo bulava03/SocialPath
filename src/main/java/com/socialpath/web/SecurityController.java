@@ -225,8 +225,7 @@ public class SecurityController {
      * @return the code, if one can still be entered
      */
     private Optional<PhoneCode> waitingCode(User user) {
-        return phoneVerification.findWaiting(user.getLogin())
-                .filter(code -> !user.isPhoneVerified() || !code.getPhone().equals(user.getPhone()));
+        return phoneVerification.findWaiting(user.getLogin()).filter(user::needsCode);
     }
 
     // Every tab gets the sessions: the tab switcher shows how many there are.

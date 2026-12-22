@@ -25,6 +25,7 @@ class DeviceInfoTest {
         "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0|Firefox|Linux",
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 OPR/115.0.0.0|Opera|Windows",
         "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36|Chrome|ChromeOS",
+        "SocialPathDesktop/0.1 (Windows 11)|SocialPath Desktop|Windows",
     })
     void from_KnownBrowsers(String userAgent, String browser, String os) {
         assertEquals(new DeviceInfo(browser, os), DeviceInfo.from(userAgent));

@@ -95,6 +95,73 @@ Configuration comes from environment variables:
   detected from the file's first bytes, not from its name, and file paths
   are checked so that a crafted id can't leave the media folder.
 
+## REST API
+
+A JSON API for clients other than the browser. Sign-in returns a token to
+send as `Authorization: Bearer <token>`; it belongs to an ordinary session,
+listed on the security page. When a session is extended, the response
+carries a fresh token in the `X-Auth-Token` header.
+
+| Request | Purpose |
+|---|---|
+| `POST /api/auth/login` | Sign in with `{"login", "password"}` |
+| `GET /api/auth/me` | The signed-in user |
+| `POST /api/auth/logout` | End the session |
+| `POST /api/registrations`, then `/{id}/confirm`, `/{id}/resend`, `DELETE /{id}` | Sign up and enter the phone code |
+| `GET /api/reference` | Countries, phone codes, group topics |
+| `GET /api/users/{login}`, `/friends`, `/groups` | A user's page and lists |
+| `PUT`, `DELETE /api/users/{login}/friendship` | Send or accept a request; unfriend, cancel or decline |
+| `GET /api/me/friend-requests` | Who asks to be friends |
+| `GET /api/users/{login}/posts?before=`, `GET /api/groups/{id}/posts?before=` | A portion of a feed |
+| `GET .../posts/latest` | The newest post by someone else |
+| `POST /api/posts`, `GET`, `DELETE /api/posts/{id}` | Publish (with photos or a video), read and delete |
+| `GET`, `POST /api/posts/{id}/replies` | A portion of the replies; reply |
+| `POST /api/groups`, `GET`, `POST /api/groups/{id}` | Create, read and edit a group |
+| `PUT`, `DELETE /api/groups/{id}/membership` | Join and leave |
+| `GET /api/groups/{id}/members`, `DELETE /members/{login}` | Members |
+| `PUT`, `DELETE /api/groups/{id}/admins/{login}` | Appoint and demote admins |
+| `GET /api/search?text=` | People and groups |
+| `GET`, `POST /api/me/profile` | Personal information |
+| `POST /api/me/password` | Change the password |
+| `GET /api/me/contacts`, `POST /phone/code`, `/phone/confirm`, `/email/link` | Confirm the phone and email |
+| `GET`, `DELETE /api/me/sessions`, `DELETE /api/me/sessions/{id}` | Signed-in devices |
+
+Portions continue with `before` set to `nextBefore` of the previous one.
+Requests with files are `multipart/form-data`, the others JSON. Errors are
+`{"error": "..."}` with a matching HTTP status.
+
+## Desktop client
+
+`desktop/` is a separate Maven project: a JavaFX program that works through
+the REST API and does what the site does: feeds with nested replies, photos
+and videos, friends, groups, search, the profile and security settings.
+
+The server's address is built into the program: `http://localhost:8080`
+unless `-Dsocialpath.server=https://...` is given to Maven. The
+`SOCIALPATH_SERVER` environment variable replaces it at run time. Plain
+`http://` is accepted only for a server on the same computer. The session is
+kept between starts; on Windows its token is encrypted for the current
+Windows user.
+
+```bash
+./mvnw -f desktop/pom.xml javafx:run   # needs JDK 21 and a running server
+./mvnw -f desktop/pom.xml test
+```
+
+Installers carry their own Java runtime, and each is built on its own system:
+
+| System | Command | Result |
+|---|---|---|
+| Windows | `desktop/packaging/build.ps1 -Server https://...` | `.msi` (`-Type app-image` makes a folder that runs without installing) |
+| Linux (Debian, Ubuntu) | `desktop/packaging/build.sh https://...` | `.deb` |
+| macOS | `desktop/packaging/build.sh https://...` | `.dmg` |
+
+CI builds them, installs and starts each one, and attaches the installers to
+the run. The one for Macs with Apple silicon is made by a separate workflow,
+"Desktop for Apple silicon", started by hand on the Actions page. The server's
+address in both comes from the `SOCIALPATH_SERVER` repository variable. The installers are not signed, so
+Windows and macOS warn about an unknown developer at the first start.
+
 ## Database
 
 MySQL with 13 tables. The schema is versioned with Flyway migrations;

@@ -1,5 +1,6 @@
 package com.socialpath.security;
 
+import com.socialpath.entity.UserSession;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -7,6 +8,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -17,12 +19,13 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Date;
 
 /**
- * Issues and validates the JWT used as the session token. The token is stored
- * in an HttpOnly cookie set by the server (see AuthCookie), never touched by
- * front-end JavaScript. Besides the login it names the server-side session
+ * Issues and validates the JWT used as the session token. In the browser it is
+ * stored in an HttpOnly cookie set by the server (see AuthCookie), never
+ * touched by front-end JavaScript; API clients send it as a bearer token. Besides the login it names the server-side session
  * (see SessionService), which is what can be ended before the token expires.
  */
 @Component
@@ -30,6 +33,8 @@ public class JwtTokenProvider {
 
     /** The claim holding the session id. */
     static final String SESSION_CLAIM = "sid";
+
+    private static final String BEARER = "Bearer ";
 
     private final UserDetailsService userDetailsService;
     private final SecretKey key;
@@ -70,6 +75,16 @@ public class JwtTokenProvider {
     }
 
     /**
+     * Creates a token that lasts until the session's current expiry.
+     * @param session the session the token belongs to
+     * @return compact JWT string
+     */
+    public String createToken(UserSession session) {
+        return createToken(session.getUserLogin(), session.getId(),
+                session.getExpiresAt().atZone(ZoneId.systemDefault()).toInstant());
+    }
+
+    /**
      * Checks the signature and expiry and reads the token.
      * @param token compact JWT string
      * @return the login and session id
@@ -102,11 +117,25 @@ public class JwtTokenProvider {
     }
 
     /**
-     * Reads the token from the auth cookie, if present.
+     * Whether the request carries its token in the Authorization header, as
+     * API clients do, rather than in the cookie.
      * @param request current HTTP request
-     * @return raw token or null when the cookie is absent
+     * @return true for a bearer token
+     */
+    public boolean hasBearerToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        return header != null && header.regionMatches(true, 0, BEARER, 0, BEARER.length());
+    }
+
+    /**
+     * Reads the token from the Authorization header or else the auth cookie.
+     * @param request current HTTP request
+     * @return raw token or null when there is neither
      */
     public String resolveToken(HttpServletRequest request) {
+        if (hasBearerToken(request)) {
+            return request.getHeader(HttpHeaders.AUTHORIZATION).substring(BEARER.length()).strip();
+        }
         Cookie[] cookies = request.getCookies();
         if (cookies != null) {
             for (Cookie cookie : cookies) {

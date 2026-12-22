@@ -9,13 +9,11 @@ import com.socialpath.dto.response.FriendshipStatus;
 import com.socialpath.dto.response.GroupSearchResult;
 import com.socialpath.dto.response.UserSearchResult;
 import com.socialpath.exception.InvalidImageException;
-import com.socialpath.validation.ValidationResult;
 import com.socialpath.security.CurrentUser;
 import com.socialpath.service.CommentsService;
-import com.socialpath.service.EmailVerificationService;
 import com.socialpath.service.HandleAvatarService;
 import com.socialpath.service.ModelAttributesService;
-import com.socialpath.service.PhoneVerificationService;
+import com.socialpath.service.ProfileService;
 import com.socialpath.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -39,8 +37,7 @@ public class UserController {
     private final CommentsService commentsService;
     private final ModelAttributesService modelAttributesService;
     private final HandleAvatarService handleAvatarService;
-    private final PhoneVerificationService phoneVerification;
-    private final EmailVerificationService emailVerification;
+    private final ProfileService profileService;
 
     @GetMapping("/authorisation")
     public String getUserPageFirst(@CurrentUser User user, Model model) {
@@ -109,32 +106,17 @@ public class UserController {
     @PostMapping("/changeUserInfo")
     public String changeUserInfo(@CurrentUser User myUser, UserUpdate user, MultipartFile file, Model model,
                                  HttpServletRequest request) throws IOException {
-        // Whose profile it is comes from the session, never from the form.
-        user.setLogin(myUser.getLogin());
-        ValidationResult validation = userService.validateUserUpdate(user);
-        if (!validation.isSuccess()) {
-            return showUserInfoWithError(model, user, myUser, validation.getMessage());
-        }
-
+        ProfileService.Saved saved;
         try {
-            user = handleAvatarService.updateAvatar(user, myUser, file);
-        } catch (InvalidImageException e) {
+            saved = profileService.save(myUser, user, file,
+                    ServletUriComponentsBuilder.fromContextPath(request).toUriString());
+        } catch (IllegalArgumentException | InvalidImageException e) {
             return showUserInfoWithError(model, user, myUser, e.getMessage());
         }
-
-        boolean newPhone = !user.getPhone().equals(myUser.getPhone());
-        boolean newEmail = !user.getEmail().strip().equalsIgnoreCase(myUser.getEmail());
-        userService.updateUser(user);
-
-        if (newEmail) {
-            emailVerification.sendLink(userService.findByLogin(myUser.getLogin()),
-                    ServletUriComponentsBuilder.fromContextPath(request).toUriString());
-        }
-        if (newPhone) {
-            phoneVerification.requestCode(myUser, user.getPhone());
+        if (saved.phoneCodeSent()) {
             return "redirect:/security/phone?sent";
         }
-        return newEmail ? "redirect:/security/email?sent" : "redirect:/user/authorisation";
+        return saved.emailLinkSent() ? "redirect:/security/email?sent" : "redirect:/user/authorisation";
     }
 
     /**

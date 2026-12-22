@@ -4,6 +4,7 @@ import com.socialpath.entity.PhoneCode;
 import com.socialpath.entity.User;
 import com.socialpath.entity.UserSession;
 import com.socialpath.security.AuthCookie;
+import com.socialpath.security.CredentialsCheck;
 import com.socialpath.security.JwtTokenProvider;
 import com.socialpath.security.SignIn;
 import com.socialpath.service.PhoneVerificationService;
@@ -57,7 +58,7 @@ class AuthControllerTest {
         jwtTokenProvider = new JwtTokenProvider(mock(UserDetailsService.class), SECRET, "token");
         phoneVerification = mock(PhoneVerificationService.class);
         AuthCookie authCookie = new AuthCookie(jwtTokenProvider, "token");
-        controller = new AuthController(userService, sessionService, authCookie, passwordEncoder,
+        controller = new AuthController(new CredentialsCheck(userService, passwordEncoder), sessionService, authCookie,
                 new SignIn(sessionService, authCookie), phoneVerification);
         request = new MockHttpServletRequest();
         request.setRemoteAddr("203.0.113.7");

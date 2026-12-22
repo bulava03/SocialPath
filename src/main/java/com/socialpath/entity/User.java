@@ -177,6 +177,16 @@ public class User {
     }
 
     /**
+     * Whether a code still has something to confirm: a new number, or the
+     * profile's own while it is unconfirmed.
+     * @param code a code sent to the user
+     * @return true when entering it would change something
+     */
+    public boolean needsCode(PhoneCode code) {
+        return !phoneVerified || !code.getPhone().equals(phone);
+    }
+
+    /**
      * The number as shown on the page.
      * @return grouped with its country code, or the old text as it was typed
      */
