@@ -43,6 +43,9 @@ jobs:
       - name: Build and test
         run: ./mvnw --batch-mode verify
 
+      - name: Build and test the superadmin program
+        run: ./mvnw --batch-mode -f superadmin/pom.xml verify
+
   # The desktop client on every system it is made for (Apple silicon has its own
   # workflow, desktop-apple-silicon.yml): tests, the installer,
   # and a start of the installed program. The installers and pictures of the
@@ -206,6 +209,11 @@ jobs:
         working-directory: .
         run: xvfb-run -a -s '-screen 0 1280x900x24' ./mvnw --batch-mode -f desktop/pom.xml test -Pe2e
 
+      - name: Run superadmin program tests
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: xvfb-run -a -s '-screen 0 1280x900x24' ./mvnw --batch-mode -f superadmin/pom.xml test -Pe2e
+
       - name: Upload the test report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -216,6 +224,7 @@ jobs:
             e2e/test-results/
             desktop/target/e2e/
             desktop/target/surefire-reports/
+            superadmin/target/surefire-reports/
           retention-days: 7
 
       - name: Show application logs

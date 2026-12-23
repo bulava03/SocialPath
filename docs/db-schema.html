@@ -29,6 +29,8 @@ const T={
  email_links:{x:720,y:348,cols:[["user_login","PK FK"],["token_hash","UK"],["email"],["expires_at"]]},
  video_jobs:{x:1060,y:30,lone:1,cols:[["id","PK"],["file_id","UK"],["source_file_id"],["status, attempts"]],note:"conversion queue, no relations"},
  user_themes:{x:1060,y:220,cols:[["user_login","PK FK"],["theme"],["follow_device"],["dark, accent, background, …"]]},
+ site_admins:{x:1060,y:368,cols:[["login","PK FK"],["appointed_at, removed_at"],["active"]]},
+ log_outbox:{x:1060,y:690,lone:1,cols:[["id","PK"],["event_id","UK"],["journal, action, actor"],["happened_at, details"]],note:"log on its way to MongoDB"},
  group_members:{x:40,y:540,cols:[["group_id","PK FK"],["member_login","PK FK"]]},
  group_admins:{x:40,y:660,cols:[["group_id","PK FK"],["admin_login","PK FK"]]},
  social_groups:{x:380,y:540,cols:[["id","PK"],["owner_login","FK"],["name"],["category, custom_category"],["description, website"],["image_id"],["created_at"]]},
@@ -70,12 +72,13 @@ for(const col of ["user_login","inviter_login"]){const y=Y("friend_invites",col)
 {const y=Y("phone_codes","user_login");link([[b.phone_codes.l,y],[b.users.r,y]],"zeroOne","one")}
 {const y=Y("email_links","user_login");link([[b.email_links.l,y],[b.users.r,y]],"zeroOne","one")}
 link([[540,b.social_groups.t],[540,b.users.b]],"zeroMany","one");
-{const y=Y("user_themes","user_login");link([[b.user_themes.l,y],[1030,y],[1030,494],[628,494],[628,b.users.b]],"one","one")}
+{const y=Y("user_themes","user_login");link([[b.user_themes.l,y],[1030,y],[1030,490],[628,490],[628,b.users.b]],"one","one")}
+{const y=Y("site_admins","login");link([[b.site_admins.l,y],[1038,y],[1038,500],[601,500],[601,b.users.b]],"zeroOne","one")}
 {const y=Y("group_members","group_id");link([[b.group_members.r,y],[b.social_groups.l,y]],"oneMany","one")}
 {const y=Y("group_admins","group_id");link([[b.group_admins.r,y],[b.social_groups.l,y]],"oneMany","one")}
 link([[250,b.group_members.t],[250,505],[440,505],[440,b.users.b]],"zeroMany","one");
 {const y=Y("group_admins","admin_login");link([[b.group_admins.l,y],[18,y],[18,470],[410,470],[410,b.users.b]],"zeroMany","one")}
-link([[760,b.publications.t],[760,505],[610,505],[610,b.users.b]],"zeroMany","one");
+link([[760,b.publications.t],[760,510],[574,510],[574,b.users.b]],"zeroMany","one");
 {const y=Y("publications","group_id");link([[b.publications.l,y],[b.social_groups.r,y]],"zeroMany","zeroOne")}
 {const y=Y("publications","parent_id"),yb=b.publications.b+30;link([[b.publications.r,y],[1015,y],[1015,yb],[930,yb],[930,b.publications.b]],"zeroMany","zeroOne")}
 {const y=Y("publications","root_id"),yb=b.publications.b+30;link([[b.publications.l,y],[690,y],[690,yb],[770,yb],[770,b.publications.b]],"zeroMany","zeroOne")}

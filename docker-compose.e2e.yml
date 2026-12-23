@@ -5,7 +5,16 @@
 #   npm run stack:down   remove it together with everything the tests wrote
 services:
   mysql:
+    ports: !override
+      - "127.0.0.1:3308:3306"
     volumes: !reset []
+  mongo:
+    ports: !override
+      - "127.0.0.1:27019:27017"
+    volumes: !reset []
+  setup:
+    environment:
+      SUPERADMIN_PASSWORD: superadmin-for-tests
   # Its own test inbox on 8026, which the tests read letters from.
   mailpit:
     ports: !override

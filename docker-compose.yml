@@ -6,14 +6,36 @@ services:
     # Lets MySQL finish flushing on stop; the 10s default kills it mid-way.
     stop_grace_period: 1m
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: ${DB_OWNER_PASSWORD:-root}
       MYSQL_DATABASE: socialpath
+    # For the superadmin's program, and only from this computer; from another
+    # one, through an SSH tunnel.
+    ports:
+      - "127.0.0.1:3307:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      # Answers "alive" without a password as well.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
       interval: 5s
       timeout: 5s
+      retries: 10
+
+  # The log of the superadmin's actions. The site works without it as well:
+  # the log then waits in MySQL.
+  mongo:
+    image: mongo:8.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_OWNER_PASSWORD:-root}
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
       retries: 10
 
   # A test mail server: takes every letter the app sends and delivers none.
@@ -23,16 +45,41 @@ services:
     ports:
       - "8025:8025"
 
+  # Runs once before the site: updates the schema and creates the accounts of
+  # the site and the superadmin's program. Only it has the owners' passwords.
+  setup:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    pull_policy: never
+    entrypoint: ["java", "-cp", "app.jar", "-Dloader.main=com.socialpath.setup.DatabaseSetup",
+                 "org.springframework.boot.loader.launch.PropertiesLauncher"]
+    environment:
+      DB_HOST: mysql
+      DB_NAME: socialpath
+      DB_OWNER: root
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-root}
+      DB_PASSWORD: ${DB_SITE_PASSWORD:-site-local-only}
+      MONGO_OWNER_URI: mongodb://root:${MONGO_OWNER_PASSWORD:-root}@mongo:27017/?authSource=admin
+      MONGO_PASSWORD: ${MONGO_SITE_PASSWORD:-site-local-only}
+      # At least 16 characters. Not set, the superadmin's program cannot sign in.
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
   app:
     build: .
+    image: ${COMPOSE_PROJECT_NAME}-app
     ports:
       - "8080:8080"
     environment:
-      DB_HOST: mysql
-      DB_PORT: "3306"
-      DB_NAME: socialpath
-      DB_USER: root
-      DB_PASSWORD: root
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/socialpath
+      DB_USER: socialpath_site
+      DB_PASSWORD: ${DB_SITE_PASSWORD:-site-local-only}
+      # The schema is the business of the setup service.
+      SPRING_FLYWAY_ENABLED: "false"
+      MONGO_URI: mongodb://socialpath_site:${MONGO_SITE_PASSWORD:-site-local-only}@mongo:27017/?authSource=socialpath_log&serverSelectionTimeoutMS=5000&connectTimeoutMS=5000
       MEDIA_DIR: /var/socialpath/media
       # Set to true for one start to convert avatars uploaded before avatar processing.
       AVATAR_CONVERT_ON_STARTUP: ${AVATAR_CONVERT_ON_STARTUP:-false}
@@ -55,11 +102,12 @@ services:
       # Uploaded media must outlive the container.
       - media-data:/var/socialpath/media
     depends_on:
-      mysql:
-        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
       mailpit:
         condition: service_started
 
 volumes:
   mysql-data:
+  mongo-data:
   media-data:

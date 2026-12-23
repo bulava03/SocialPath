@@ -84,7 +84,8 @@ docker compose up --build
 | Test inbox (letters) | http://localhost:8025 |
 
 Flyway creates the schema on first start. Without Docker, start MySQL 8 on
-`localhost:3306` and run `./mvnw spring-boot:run`.
+`localhost:3306` and run `./mvnw spring-boot:run`. MongoDB, which keeps only
+the log, may be missing: the log then waits in MySQL.
 
 Configuration comes from environment variables:
 
@@ -92,6 +93,9 @@ Configuration comes from environment variables:
 |---|---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `3306`, `socialpath` | MySQL connection |
 | `DB_USER`, `DB_PASSWORD` | `root`, `root` | MySQL credentials |
+| `MONGO_URI` | `localhost:27017` | MongoDB connection |
+| `DB_OWNER_PASSWORD`, `DB_SITE_PASSWORD`, `MONGO_OWNER_PASSWORD`, `MONGO_SITE_PASSWORD` | local-only values | Compose only: passwords of the databases' owners and of the site's accounts; set your own outside local use |
+| `SUPERADMIN_PASSWORD` | none | Compose only: password of the superadmin's program, at least 16 characters |
 | `MEDIA_DIR` | `./media` | Uploaded files (a Docker volume in compose) |
 | `JWT_SECRET` | dev-only value | Key for signing session tokens; set your own outside local use |
 | `SESSION_TIMEOUT` | `7d` | How long an unused session lives |
@@ -185,9 +189,33 @@ address in both comes from the `SOCIALPATH_SERVER` repository variable. The
 installers are not signed, so Windows and macOS warn about an unknown
 developer at the first start.
 
+## Superadmin program
+
+Administrators of the site are appointed and removed only with a separate
+desktop program (`superadmin/`, JavaFX). The site has no page, no API and no
+right in the database to do it.
+
+```bash
+SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
+./mvnw -f superadmin/pom.xml javafx:run
+```
+
+- It works on the databases directly, which are open only to the computer
+  they run on. For a server, open an SSH tunnel first:
+  `ssh -L 3307:127.0.0.1:3307 -L 27018:127.0.0.1:27018 <server>`.
+- Before the site starts, the `setup` service updates the schema and gives
+  each program an account of its own. The site can only read the list of
+  administrators and cannot change the schema; the superadmin's account sees
+  logins and names, but no password hashes or contacts, and is locked after
+  five wrong passwords.
+- Every action is logged. It is written to MySQL (`log_outbox`) in the same
+  transaction, and the site moves it to MongoDB, deleting a row only after
+  MongoDB has confirmed it. Neither program can change or delete what is in
+  the log.
+
 ## Database
 
-MySQL with 14 tables. The schema is versioned with Flyway migrations;
+MySQL with 16 tables, and MongoDB for the log. The schema is versioned with Flyway migrations;
 Hibernate never changes it (`ddl-auto=none`).
 
 - **`users`** — the login is the primary key: it never changes and is
@@ -219,6 +247,9 @@ Hibernate never changes it (`ddl-auto=none`).
 - **`user_sessions`** — one row per signed-in browser; the JWT carries its
   id. **`video_jobs`** — the queue of videos waiting for conversion.
   **`countries`** — ISO 3166 reference list.
+- **`site_admins`** — administrators of the site with the dates they were
+  last appointed and removed; a generated column tells who is active.
+  **`log_outbox`** — the log on its way to MongoDB, normally empty.
 
 ![Database schema](docs/db-schema.png)
 
@@ -248,6 +279,9 @@ Hibernate never changes it (`ddl-auto=none`).
 - **Integration tests** (Testcontainers + MySQL) — repository queries,
   the thread-deleting procedure and Flyway migrations, including tests
   that check how a migration fills in data on an existing database.
+  Others check what the database accounts can and cannot do.
+- **Superadmin program tests** (JUnit, `superadmin/src/test`) — appointing
+  and removing in its real window, with real databases.
 - **Browser tests** (Playwright, `e2e/`) — sign-up with phone and email
   confirmation, profile, feed, comments, groups and roles, friends,
   search, sessions, themes and uploads.
@@ -271,6 +305,7 @@ npx playwright install chromium
 npm run stack:up           # a separate app + MySQL + Mailpit on port 8081
 npx playwright test
 ../mvnw -f ../desktop/pom.xml test -Pe2e   # desktop tests, on the same stack
+../mvnw -f ../superadmin/pom.xml test -Pe2e   # superadmin program tests, too
 npm run stack:down         # removes it together with the test data
 ```
 
