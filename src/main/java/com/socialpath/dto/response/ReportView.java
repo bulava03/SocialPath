@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 /**
  * A report as whoever sent it sees it.
+ * @param id the report
  * @param post whether it is about a post or comment, and not about the user
  * @param login who it is about
  * @param name their name
@@ -14,6 +15,6 @@ import java.time.LocalDateTime;
  * @param state what has become of it
  * @param closedAt when it was closed, in UTC, or null while it is considered
  */
-public record ReportView(boolean post, String login, String name, String text, String reason, String comment,
+public record ReportView(long id, boolean post, String login, String name, String text, String reason, String comment,
                          LocalDateTime createdAt, String state, LocalDateTime closedAt) {
 }

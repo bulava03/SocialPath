@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialPath</title>
+    <link rel="stylesheet" href="/style/layout.css">
+    <link rel="stylesheet" href="/style/gradientPage.css">
+    <link rel="stylesheet" href="/style/userIconStyle.css">
+    <link rel="stylesheet" href="/style/forms.css">
+    <link rel="stylesheet" href="/style/decisions.css">
+    <th:block th:replace="~{shared/head :: common}"></th:block>
+</head>
+<body>
+<th:block th:replace="~{shared/moderationHeader :: header}"></th:block>
+
+<main class="form-page">
+    <div class="form-card decisions">
+        <section th:replace="~{shared/moderationHeader :: block}"></section>
+    </div>
+</main>
+
+<footer id="layoutFooter">
+    <p>&copy; <span th:text="${#dates.year(#dates.createNow())}"></span> - SocialPath</p>
+</footer>
+</body>
+</html>

@@ -20,16 +20,16 @@
                         : 'Blocked until ' + #temporals.format(person.blockedUntil, 'dd.MM.yyyy HH:mm') + ' UTC')}"></p>
                 </div>
             </div>
-            <div class="actions" th:if="${person.login != me.login}">
-                <form method="post" th:if="${person.blocked}" th:action="@{/users/{login}/unblock(login=${person.login})}">
+            <section th:replace="~{parts :: record(${record})}"></section>
+            <th:block th:if="${person.login != me.login}">
+                <form class="actions" method="post" th:if="${person.blocked}" th:action="@{/users/{login}/unblock(login=${person.login})}">
                     <button class="btn btn-soft">Unblock</button>
                 </form>
-                <form method="post" th:unless="${person.blocked}" th:action="@{/users/{login}/block(login=${person.login})}">
-                    <select th:replace="~{parts :: reasons}"></select>
-                    <select th:replace="~{parts :: periods}"></select>
-                    <button class="btn btn-danger">Block</button>
+                <form class="decide" method="post" th:unless="${person.blocked}" th:action="@{/users/{login}/block(login=${person.login})}">
+                    <fieldset th:replace="~{parts :: block}"></fieldset>
+                    <div class="actions"><button class="btn btn-danger" value="BLOCK" data-blocks>Block</button></div>
                 </form>
-            </div>
+            </th:block>
         </div>
 
         <th:block th:unless="${#lists.isEmpty(decisions)}">
@@ -38,7 +38,7 @@
             <div class="panel task">
                 <div class="related" th:each="decision : ${decisions}">
                     <div th:replace="~{parts :: decision(${decision})}"></div>
-                    <form method="post" th:if="${decision.restorable}"
+                    <form method="post" th:if="${decision.restorable and !decision.block}"
                           th:action="@{/users/{login}/decisions/{id}/restore(login=${person.login},id=${decision.id})}">
                         <button class="btn btn-soft">Restore post</button>
                     </form>
@@ -50,15 +50,14 @@
         <article class="panel task" th:each="post : ${posts}">
             <p class="muted" th:text="${post.place + ', ' + #temporals.format(post.createdAt, 'dd.MM.yyyy HH:mm')}"></p>
             <div th:replace="~{parts :: post(${post})}"></div>
-            <div class="actions">
-                <form method="post" th:action="@{/users/{login}/posts/{id}/delete(login=${person.login},id=${post.id})}">
-                    <select th:replace="~{parts :: reasons}"></select>
-                    <button class="btn btn-danger">Delete</button>
-                </form>
-            </div>
+            <form class="decide" method="post" th:action="@{/users/{login}/posts/{id}/delete(login=${person.login},id=${post.id})}">
+                <fieldset th:replace="~{parts :: deletion(null)}"></fieldset>
+                <div class="actions"><button class="btn btn-danger" value="DELETE">Delete</button></div>
+            </form>
         </article>
         <p class="panel empty" th:if="${#lists.isEmpty(posts)}">Nothing published.</p>
     </th:block>
 </main>
+<script src="/script/decide.js"></script>
 </body>
 </html>

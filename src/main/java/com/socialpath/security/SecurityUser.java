@@ -66,7 +66,14 @@ public class SecurityUser implements UserDetails {
         return isActive;
     }
 
+    /**
+     * The principal for an account. With a blocked one a user can sign in,
+     * but gets only what is about the block (SecurityConfig).
+     * @param user the account
+     * @return the principal
+     */
     public static UserDetails fromUser(User user) {
-        return new SecurityUser(user, List.of(new SimpleGrantedAuthority("ROLE_USER")), !user.isBlocked());
+        return new SecurityUser(user, List.of(new SimpleGrantedAuthority(user.isBlocked() ? "ROLE_BLOCKED" : "ROLE_USER")),
+                true);
     }
 }

@@ -89,8 +89,9 @@ public class AdminStore {
         return run(connection -> {
             try (PreparedStatement query = connection.prepareStatement("""
                     SELECT u.login, u.first_name, u.last_name, a.active, a.appointed_at, a.removed_at,
-                        COALESCE(c.has_password, FALSE) AS has_password, COUNT(d.id) AS decisions,
-                        COUNT(p.decision_id) AS appealed, COUNT(d.overturned_by) AS mistaken
+                        COALESCE(c.has_password, FALSE) AS has_password, COUNT(DISTINCT d.id) AS decisions,
+                        COUNT(DISTINCT p.decision_id) AS appealed,
+                        COUNT(DISTINCT IF(d.overturned_by IS NULL, NULL, d.id)) AS mistaken
                     FROM site_admins a JOIN users u ON u.login = a.login
                     LEFT JOIN admin_accounts c ON c.login = a.login
                     LEFT JOIN decisions d ON d.admin_login = a.login

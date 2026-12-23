@@ -1,12 +1,15 @@
 package com.socialpath.admin;
 
 import com.socialpath.admin.review.BlockPeriod;
+import com.socialpath.admin.review.BlockReason;
 import com.socialpath.admin.review.Decision;
+import com.socialpath.admin.review.Grounds;
 import com.socialpath.admin.review.Reason;
 import com.socialpath.admin.review.ReviewService;
 import com.socialpath.admin.review.SiteData;
 import com.socialpath.admin.review.TaskDistributor;
 import com.socialpath.admin.review.TaskView;
+import com.socialpath.admin.review.UserRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** From a report to a decision, with the real SQL, where most of the rules are. */
 class ReviewTest extends DatabaseTest {
+
+    private static final Grounds DELETION = Grounds.of(Reason.SPAM, null);
+    private static final Grounds BLOCK = Grounds.of(BlockReason.REPEATED, null);
 
     @Autowired
     private ReviewService review;
@@ -88,7 +94,7 @@ class ReviewTest extends DatabaseTest {
         distribute();
         assertEquals(2, review.openTasks("ann").getFirst().reports().size());
 
-        review.decide("ann", taskId(), Decision.DISMISS, null);
+        review.decide("ann", taskId(), Decision.DISMISS, DELETION, null, null);
         report("ben", post);
         distribute();
         assertEquals(1, review.openTasks("ann").getFirst().reports().size());
@@ -125,7 +131,7 @@ class ReviewTest extends DatabaseTest {
         appoint("ann");
         report("bob", post("alex"));
         distribute();
-        review.decide("ann", taskId(), Decision.DISMISS, null);
+        review.decide("ann", taskId(), Decision.DISMISS, DELETION, null, null);
         report("bob", post("alex"));
         report("bob", post("alex"));
         distribute();
@@ -215,7 +221,7 @@ class ReviewTest extends DatabaseTest {
         appoint("ann");
         report("bob", post("alex"));
         distribute();
-        review.decide("ann", review.openTasks("ann").getFirst().id(), Decision.DISMISS, null);
+        review.decide("ann", review.openTasks("ann").getFirst().id(), Decision.DISMISS, DELETION, null, null);
         assertEquals("DISMISSED", outcomeFor("bob"));
 
         jdbc.update("DELETE FROM reports");
@@ -224,10 +230,12 @@ class ReviewTest extends DatabaseTest {
         report("carol", post("ben", post));
         distribute();
         // Deleted from the user's page, not on the task: the comment goes along.
-        review.deletePost("ann", post, Reason.SPAM);
+        review.deletePost("ann", post, DELETION);
         distribute();
         assertEquals("ACTION_TAKEN", outcomeFor("bob"));
         assertEquals("PARENT_GONE", outcomeFor("carol"));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_login = 'carol' "
+                + "AND report_id IS NOT NULL", Integer.class), "told once");
     }
 
     // ---------- decisions ----------
@@ -262,7 +270,7 @@ class ReviewTest extends DatabaseTest {
                 post, reply);
         report("bob", post);
         distribute();
-        review.decide("ann", taskId(), Decision.DELETE, null);
+        review.decide("ann", taskId(), Decision.DELETE, DELETION, null, null);
 
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM publications", Integer.class));
         assertEquals(List.of("a.jpg", "b.mp4"),
@@ -277,14 +285,14 @@ class ReviewTest extends DatabaseTest {
         appoint("ann");
         report("bob", post("alex"));
         distribute();
-        review.decide("ann", taskId(), Decision.BLOCK, BlockPeriod.WEEK);
+        review.decide("ann", taskId(), Decision.BLOCK, DELETION, BlockPeriod.WEEK, BLOCK);
 
         assertEquals("BLOCKED", onlyTask().get("status"));
         assertTrue(site.latestPosts("alex", 10).isEmpty());
         assertTrue(site.person("alex").orElseThrow().isBlocked());
         assertFalse(site.person("alex").orElseThrow().isBlockedForever());
-        review.block("ann", "alex", BlockPeriod.FOREVER, Reason.ABUSE);
-        review.block("ann", "alex", BlockPeriod.DAY, Reason.ABUSE);
+        review.block("ann", "alex", BlockPeriod.FOREVER, BLOCK);
+        review.block("ann", "alex", BlockPeriod.DAY, BLOCK);
         assertTrue(site.person("alex").orElseThrow().isBlockedForever());
         review.unblock("ann", "alex");
         assertFalse(site.person("alex").orElseThrow().isBlocked());
@@ -298,17 +306,50 @@ class ReviewTest extends DatabaseTest {
         appoint("ben");
         long task = taskId();
 
-        assertThrows(ResponseStatusException.class, () -> review.decide("ben", task, Decision.DISMISS, null));
-        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.DELETE, null));
-        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.BLOCK, null));
+        assertThrows(ResponseStatusException.class, () -> review.decide("ben", task, Decision.DISMISS, DELETION, null, null));
+        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.DELETE, DELETION, null, null));
+        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.BLOCK, DELETION, null, BLOCK));
         assertEquals("OPEN", onlyTask().get("status"), "a refused decision changes nothing");
-        review.decide("ann", task, Decision.DISMISS, null);
-        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.DISMISS, null));
+        review.decide("ann", task, Decision.DISMISS, DELETION, null, null);
+        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.DISMISS, DELETION, null, null));
     }
 
     @Test
     void nobody_BlocksThemselves_OrSomeoneWhoIsNotThere() {
-        assertThrows(ResponseStatusException.class, () -> review.block("ann", "ann", BlockPeriod.DAY, Reason.SPAM));
-        assertThrows(ResponseStatusException.class, () -> review.block("ann", "nobody", BlockPeriod.DAY, Reason.SPAM));
+        assertThrows(ResponseStatusException.class, () -> review.block("ann", "ann", BlockPeriod.DAY, BLOCK));
+        assertThrows(ResponseStatusException.class, () -> review.block("ann", "nobody", BlockPeriod.DAY, BLOCK));
+    }
+
+    @Test
+    void theRecord_IsSeenBeforeDeciding() {
+        appoint("ann");
+        appoint("ben");
+        jdbc.update("INSERT INTO decisions (kind, user_login, reason, made_at) VALUES "
+                + "('DELETE_POST', 'alex', 'SPAM', UTC_TIMESTAMP(6) - INTERVAL 1 YEAR), "
+                + "('DELETE_POST', 'alex', 'SPAM', UTC_TIMESTAMP(6) - INTERVAL 70 DAY), "
+                + "('DELETE_POST', 'bob', 'SPAM', UTC_TIMESTAMP(6))");
+        review.deletePost("ann", post("alex"), DELETION);
+        review.block("ann", "alex", BlockPeriod.DAY, BLOCK);
+        report("bob", post("alex"));
+        distribute();
+
+        UserRecord record = review.recordOf("alex");
+        assertEquals(List.of(3, 2, 1, 1), List.of(record.deletions(), record.recentDeletions(), record.blocks(), record.recentBlocks()));
+        assertEquals(7, record.months().size());
+        assertEquals(2, record.months().getLast().getTotal());
+        String assignee = (String) onlyTask().get("assignee_login");
+        assertEquals(record, review.openTasks(assignee).getFirst().record());
+    }
+
+    @Test
+    void theBlockAndTheDeletion_HaveReasonsOfTheirOwn() {
+        appoint("ann");
+        report("bob", post("alex"));
+        distribute();
+        review.decide("ann", taskId(), Decision.BLOCK, Grounds.of(Reason.OTHER, "Sells tickets"), BlockPeriod.WEEK,
+                Grounds.of(BlockReason.REPEATED, "The fifth time"));
+        assertEquals(List.of("DELETE_POST OTHER Sells tickets", "BLOCK REPEATED The fifth time"),
+                jdbc.queryForList("SELECT CONCAT_WS(' ', kind, reason, note) FROM decisions ORDER BY id", String.class));
+        assertThrows(ResponseStatusException.class, () -> Grounds.of(BlockReason.OTHER, " "));
     }
 }

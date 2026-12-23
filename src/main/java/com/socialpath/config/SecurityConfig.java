@@ -1,10 +1,12 @@
 package com.socialpath.config;
 
+import com.socialpath.security.BlockedAccessHandler;
 import com.socialpath.security.JwtAuthenticationEntryPoint;
 import com.socialpath.security.JwtTokenFilter;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -18,11 +20,14 @@ public class SecurityConfig {
 
     private final JwtTokenFilter jwtTokenFilter;
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
+    private final BlockedAccessHandler blockedAccessHandler;
 
     public SecurityConfig(JwtTokenFilter jwtTokenFilter,
-                          JwtAuthenticationEntryPoint authenticationEntryPoint) {
+                          JwtAuthenticationEntryPoint authenticationEntryPoint,
+                          BlockedAccessHandler blockedAccessHandler) {
         this.jwtTokenFilter = jwtTokenFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
+        this.blockedAccessHandler = blockedAccessHandler;
     }
 
     /**
@@ -63,17 +68,21 @@ public class SecurityConfig {
                                 "/registration/cancel",
                                 // The link in a confirmation letter may be opened on any device.
                                 "/email/confirm",
-                                // Checks by itself who may see it: also users with a blocked account.
-                                "/decisions/**",
                                 // Answers 404 unless the demo inbox is on (DemoSmsController).
                                 "/dev/sms",
                                 "/dev/sms/messages",
                                 "/pictures/**",
                                 "/script/**",
                                 "/style/**").permitAll()
-                        .anyRequest().authenticated()
+                        // All that is open to a user with a blocked account as well.
+                        .requestMatchers("/decisions/**", "/notifications/**", "/auth/logout", "/error",
+                                "/api/auth/me", "/api/auth/logout", "/api/me/moderation", "/api/me/reports",
+                                "/api/me/decisions/**", "/api/me/notifications/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/reports").authenticated()
+                        .anyRequest().hasRole("USER")
                 )
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(blockedAccessHandler))
                 .addFilterBefore(jwtTokenFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

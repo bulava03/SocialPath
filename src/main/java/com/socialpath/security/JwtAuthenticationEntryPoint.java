@@ -34,8 +34,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
     public void commence(HttpServletRequest request,
                          HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
-        String path = request.getRequestURI();
-        if (isRest(path)) {
+        if (isRest(request)) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.getWriter().write("{\"error\":\"Unauthorized\"}");
@@ -44,7 +43,13 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         }
     }
 
-    private boolean isRest(String path) {
+    /**
+     * Whether a request is a program's or a script's, which wants JSON and not a page.
+     * @param request the request
+     * @return true for the REST endpoints
+     */
+    static boolean isRest(HttpServletRequest request) {
+        String path = request.getRequestURI();
         for (String mvc : MVC_EXCEPTIONS) {
             if (path.startsWith(mvc)) {
                 return false;

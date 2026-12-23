@@ -28,14 +28,10 @@ public class SignIn {
      * @param user who signs in
      * @param request the sign-in request, for the address and browser
      * @param response receives the auth cookie
-     * @return a redirect to the user's page, or for a blocked account to the
-     *         decisions about it, where it can be appealed against
+     * @return a redirect to the user's page; a blocked account is led on from
+     *         there to the screen about the block
      */
     public String complete(User user, HttpServletRequest request, HttpServletResponse response) {
-        if (user.isBlocked()) {
-            response.addHeader(HttpHeaders.SET_COOKIE, authCookie.issueForAppeals(user.getLogin()));
-            return "redirect:/decisions";
-        }
         UserSession session = sessionService.open(user.getLogin(), request.getRemoteAddr(),
                 request.getHeader(HttpHeaders.USER_AGENT));
         response.addHeader(HttpHeaders.SET_COOKIE, authCookie.issue(session));

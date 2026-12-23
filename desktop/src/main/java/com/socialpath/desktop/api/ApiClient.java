@@ -55,7 +55,7 @@ public class ApiClient {
     private record SignedIn(String token, UserSummary user) {
     }
 
-    private record Failure(String error, Confirmation confirmation) {
+    private record Failure(String error, Confirmation confirmation, Boolean blocked) {
     }
 
     /**
@@ -268,6 +268,9 @@ public class ApiClient {
         Failure failure = read(response, Failure.class);
         if (failure.error() == null) {
             throw new ServerUnavailableException(NO_API);
+        }
+        if (Boolean.TRUE.equals(failure.blocked())) {
+            return new AccountBlockedException(response.statusCode(), failure.error());
         }
         return failure.confirmation() == null ? new ApiException(response.statusCode(), failure.error())
                 : new ConfirmationRequiredException(response.statusCode(), failure.error(), failure.confirmation());

@@ -27,6 +27,7 @@ public class TaskStore {
             """;
 
     private final JdbcClient jdbc;
+    private final NotificationStore notifications;
     private final Clock clock;
 
     /**
@@ -54,8 +55,9 @@ public class TaskStore {
     record NewReport(long id, String kind, Long publicationId, String userLogin) {
     }
 
-    public TaskStore(JdbcClient jdbc, Clock clock) {
+    public TaskStore(JdbcClient jdbc, NotificationStore notifications, Clock clock) {
         this.jdbc = jdbc;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -83,21 +85,47 @@ public class TaskStore {
     }
 
     /**
-     * Closes the reports about posts that are gone, each with its reason. An
-     * administrator may have deleted the post on another occasion; otherwise
-     * it is gone by itself, or with something above it.
+     * A report to be closed because its post is gone.
+     * @param id the report
+     * @param outcome what the reporter is told
      */
-    void closeReportsOfGonePosts() {
-        jdbc.sql("""
-                UPDATE reports r SET closed_at = ?, outcome = CASE
+    record GoneReport(long id, String outcome) {
+    }
+
+    /**
+     * Finds the open reports about posts that are gone, each with its reason.
+     * An administrator may have deleted the post on another occasion;
+     * otherwise it is gone by itself, or with something above it.
+     * @return the reports
+     */
+    List<GoneReport> reportsOfGonePosts() {
+        return jdbc.sql("""
+                SELECT r.id, CASE
                     WHEN r.post_ref IN (SELECT MIN(x.id) FROM deleted_publications x GROUP BY x.decision_id)
                         THEN 'ACTION_TAKEN'
-                    WHEN r.post_ref IN (SELECT x.id FROM deleted_publications x) THEN 'PARENT_GONE'
-                    WHEN r.parent_ref IS NOT NULL AND r.parent_ref NOT IN (SELECT id FROM publications WHERE id = r.parent_ref)
+                    WHEN EXISTS (
+                        SELECT 1 FROM deleted_publications x JOIN decisions d ON d.id = x.decision_id
+                        WHERE x.id = r.post_ref AND d.kind = 'BLOCK' AND d.user_login = r.user_login)
+                        THEN 'ACTION_TAKEN'
+                    WHEN EXISTS (SELECT 1 FROM deleted_publications x WHERE x.id = r.post_ref) THEN 'PARENT_GONE'
+                    WHEN r.parent_ref IS NOT NULL AND NOT EXISTS (SELECT 1 FROM publications x WHERE x.id = r.parent_ref)
                         THEN 'PARENT_GONE'
-                    ELSE 'POST_GONE' END
-                WHERE r.outcome IS NULL AND r.kind = 'PUBLICATION' AND r.publication_id IS NULL
-                """).param(now()).update();
+                    ELSE 'POST_GONE' END AS outcome
+                FROM reports r WHERE r.outcome IS NULL AND r.kind = 'PUBLICATION' AND r.publication_id IS NULL
+                """).query(GoneReport.class).list();
+    }
+
+    /**
+     * Closes a report and tells whoever sent it. One already closed is left as it is.
+     * @param id the report
+     * @param outcome what they are told
+     */
+    void closeReport(long id, String outcome) {
+        int closed = jdbc.sql("UPDATE reports SET outcome = ?, closed_at = ? WHERE id = ? AND outcome IS NULL")
+                .params(outcome, now(), id).update();
+        if (closed > 0) {
+            notifications.reportClosed(id);
+        }
     }
 
     /**
@@ -165,8 +193,8 @@ public class TaskStore {
      * @param outcome what the reporters are told; those already told something else keep it
      */
     void close(long id, String status, String outcome) {
-        jdbc.sql("UPDATE reports SET outcome = ?, closed_at = ? WHERE task_id = ? AND outcome IS NULL")
-                .params(outcome, now(), id).update();
+        jdbc.sql("SELECT id FROM reports WHERE task_id = ? AND outcome IS NULL").param(id).query(Long.class).list()
+                .forEach(report -> closeReport(report, outcome));
         jdbc.sql("UPDATE review_tasks SET status = ?, closed_at = ? WHERE id = ?").params(status, now(), id).update();
     }
 
@@ -186,7 +214,7 @@ public class TaskStore {
     }
 
     /**
-     * Why a task was opened, for the decision made on it.
+     * Why a task was opened, to begin with when deciding on it.
      * @param task the task
      * @return the reason most of the reports give, the first of them when there are several
      */
@@ -194,6 +222,16 @@ public class TaskStore {
         return Reason.valueOf(jdbc.sql("""
                 SELECT reason FROM reports WHERE task_id = ? GROUP BY reason ORDER BY COUNT(*) DESC, MIN(id) LIMIT 1
                 """).param(task).query(String.class).single());
+    }
+
+    /**
+     * Closes the tasks about a user who is blocked for good; those about
+     * their posts are closed as the posts are gone.
+     * @param user the user
+     */
+    void closeAbout(String user) {
+        jdbc.sql("SELECT id FROM review_tasks WHERE open_user = ? FOR UPDATE").param(user).query(Long.class).list()
+                .forEach(task -> close(task, "BLOCKED", "ACTION_TAKEN"));
     }
 
     private LocalDateTime now() {

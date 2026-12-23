@@ -12,13 +12,16 @@
     <th:block th:replace="~{shared/head :: common}"></th:block>
 </head>
 <body>
-<div th:if="${signedIn}" th:insert="~{shared/layout2 :: #layoutHeader}"></div>
-<div th:unless="${signedIn}" th:insert="~{shared/layout :: #layoutHeader}"></div>
+<th:block th:replace="~{shared/moderationHeader :: header}"></th:block>
 
 <main class="form-page">
     <div class="form-card decisions">
+        <section th:replace="~{shared/moderationHeader :: block}"></section>
         <h1 class="form-title">Administrators' decisions</h1>
-        <p class="form-subtitle">You can appeal against each of them once, even if a block is over. Another administrator will consider it.</p>
+        <p class="form-subtitle"><th:block th:text="${block != null and block.permanent}
+            ? 'You can appeal against the block without an end. The other decisions are closed with it.'
+            : 'You can appeal against each of them, even if a block is over.'"></th:block>
+            Every time another administrator considers it. Once three have found a decision right, it is final.</p>
 
         <article class="decision" th:each="decision : ${decisions}" th:id="'decision-' + ${decision.id}">
             <h2 th:text="${decision.title}"></h2>
@@ -28,27 +31,37 @@
             <p class="decision-meta" th:if="${decision.restorableUntil != null}"
                th:text="'It can be restored until ' + ${#temporals.format(decision.restorableUntil, 'dd.MM.yyyy')} + ', if the decision turns out to be mistaken.'"></p>
 
-            <p class="decision-appeal" th:if="${decision.appeal != null}"><strong>Your appeal:</strong> <span th:text="${decision.appeal}"></span></p>
-            <p class="form-notice" th:if="${decision.appeal != null and decision.conclusion == null and !decision.moot}">The appeal is being considered.</p>
-            <div class="decision-answer" th:if="${decision.moot and decision.conclusion == null}">
-                <strong th:text="${decision.appeal != null} ? 'The appeal is closed.' : 'This cannot be appealed against any more.'"></strong>
-                <p>The post or comment yours was under has been deleted, so there is nothing to restore.</p>
-            </div>
-            <div class="decision-answer" th:if="${decision.conclusion != null}">
-                <strong th:text="${decision.mistaken} ? 'The decision was mistaken.' : 'The decision was right.'"></strong>
-                <p th:text="${decision.conclusion}"></p>
-            </div>
+            <th:block th:each="appeal : ${decision.appeals}">
+                <p class="decision-appeal"><strong>Your appeal:</strong> <span th:text="${appeal.text}"></span></p>
+                <div class="decision-answer" th:if="${appeal.conclusion != null}">
+                    <strong th:text="${decision.state.name() == 'MISTAKEN' and appealStat.last} ? 'The decision was mistaken.' : 'The decision was right.'"></strong>
+                    <p th:text="${appeal.conclusion}"></p>
+                </div>
+            </th:block>
 
-            <details th:if="${decision.appeal == null and !decision.mistaken and !decision.moot}" th:open="${failedId == decision.id}">
-                <summary class="btn btn-soft">Appeal</summary>
-                <form class="form-stack" method="post" th:action="@{/decisions/{id}/appeal(id=${decision.id})}">
-                    <label class="name" th:for="'text-' + ${decision.id}">Why is the decision wrong?</label>
-                    <textarea class="field field-textarea" name="text" maxlength="1000" required th:id="'text-' + ${decision.id}"
-                              th:text="${failedId == decision.id ? failedText : ''}"></textarea>
-                    <p class="errortext" th:if="${failedId == decision.id}" th:text="${errorText}"></p>
-                    <button class="btn btn-primary" type="submit">Send appeal</button>
-                </form>
-            </details>
+            <th:block th:switch="${decision.state.name()}">
+                <p class="form-notice" th:case="'CONSIDERED'">The appeal is being considered.</p>
+                <div class="decision-answer" th:case="'MOOT'">
+                    <strong th:text="${decision.appeals.isEmpty()} ? 'This cannot be appealed against any more.' : 'The appeal is closed.'"></strong>
+                    <p th:text="${decision.note}"></p>
+                </div>
+                <div class="decision-answer" th:case="'MISTAKEN'" th:if="${decision.note != null}">
+                    <strong>The decision was mistaken.</strong>
+                    <p th:text="${decision.note}"></p>
+                </div>
+                <p class="decision-meta" th:case="'FINAL'" th:text="${decision.note}"></p>
+                <details th:case="'APPEALABLE'" th:open="${openId == decision.id}">
+                    <summary class="btn btn-soft" th:text="${decision.confirmed == 1} ? 'Appeal' : 'Appeal once more'"></summary>
+                    <p class="decision-meta" th:text="'Found right by ' + ${decision.confirmed} + ' of 3 administrators.'"></p>
+                    <form class="form-stack" method="post" th:action="@{/decisions/{id}/appeal(id=${decision.id})}">
+                        <label class="name" th:for="'text-' + ${decision.id}">Why is the decision wrong?</label>
+                        <textarea class="field field-textarea" name="text" maxlength="1000" required th:id="'text-' + ${decision.id}"
+                                  th:text="${failedId == decision.id ? failedText : ''}"></textarea>
+                        <p class="errortext" th:if="${failedId == decision.id}" th:text="${errorText}"></p>
+                        <button class="btn btn-primary" type="submit">Send appeal</button>
+                    </form>
+                </details>
+            </th:block>
         </article>
         <p class="form-subtitle" th:if="${#lists.isEmpty(decisions)}">There are none.</p>
     </div>

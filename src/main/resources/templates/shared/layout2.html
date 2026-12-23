@@ -4,6 +4,10 @@
         <div class="navbar-header">
             <a id="bigbuttonlink" href="/user/authorisation">SocialPath</a>
         </div>
+        <a class="bell" href="/notifications" aria-label="Notifications" th:with="unread=${@menuItems.unread}">
+            <span class="bell-count" th:text="${unread}" th:attr="hidden=${unread == 0 ? 'hidden' : null}"></span>
+        </a>
+        <script src="/script/bell.js" defer></script>
         <div class="userIcon">
             <button type="button" class="usericon-button" popovertarget="dropdown" aria-label="User menu">
                 <img th:if="${avatar == null}" id="usericon" width="30px" height="30px" alt="usericon"

@@ -20,9 +20,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.ui.ExtendedModelMap;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -77,30 +75,6 @@ class AuthControllerTest {
         LocalDateTime now = LocalDateTime.now();
         when(sessionService.open("anna", "203.0.113.7", "Mozilla/5.0 Firefox/130.0"))
                 .thenReturn(new UserSession("anna", "203.0.113.7", null, null, now, now.plusHours(1)));
-    }
-
-    @Test
-    void login_ToABlockedAccount_OpensOnlyTheDecisions() {
-        User bob = new User();
-        bob.setLogin("bob");
-        bob.setPassword("hash");
-        bob.setBan(LocalDateTime.of(2999, 1, 5, 10, 30));
-        when(userService.findByLogin("bob")).thenReturn(bob);
-
-        assertEquals("redirect:/decisions", controller.login("bob", "right", new ExtendedModelMap(), request, response));
-
-        verify(sessionService, never()).open(any(), any(), any());
-        AuthCookie cookies = new AuthCookie(jwtTokenProvider, "token");
-        String cookie = response.getHeader(HttpHeaders.SET_COOKIE);
-        assertTrue(cookie.startsWith("appeals=") && cookie.contains("Path=/decisions") && cookie.contains("HttpOnly"));
-        String pass = cookie.substring("appeals=".length(), cookie.indexOf(';'));
-        assertEquals(Optional.of("bob"), cookies.appealing(pass));
-        assertEquals(Optional.empty(), cookies.appealing("forged"));
-        assertEquals(Optional.empty(), cookies.appealing(null));
-        // The token of a session is not a pass, and the pass is not a session.
-        assertEquals(Optional.empty(), cookies.appealing(jwtTokenProvider.createToken("bob", "some-session",
-                Instant.now().plusSeconds(60))));
-        assertEquals("appeals-only", jwtTokenProvider.parse(pass).sessionId());
     }
 
     @Test

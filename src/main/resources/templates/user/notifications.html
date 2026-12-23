@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialPath</title>
+    <link rel="stylesheet" href="/style/layout.css">
+    <link rel="stylesheet" href="/style/gradientPage.css">
+    <link rel="stylesheet" href="/style/userIconStyle.css">
+    <link rel="stylesheet" href="/style/forms.css">
+    <link rel="stylesheet" href="/style/decisions.css">
+    <th:block th:replace="~{shared/head :: common}"></th:block>
+</head>
+<body>
+<th:block th:replace="~{shared/moderationHeader :: header}"></th:block>
+
+<main class="form-page">
+    <div class="form-card decisions">
+        <section th:replace="~{shared/moderationHeader :: block}"></section>
+        <h1 class="form-title">Notifications</h1>
+        <p class="form-subtitle">What has happened to your posts, appeals and reports.</p>
+
+        <article class="decision" th:each="notification : ${notifications}" th:classappend="${notification.unread} ? 'decision-unread'">
+            <h2><a th:if="${notification.link != null}" th:href="${notification.link}" th:text="${notification.text}"></a>
+                <th:block th:if="${notification.link == null}" th:text="${notification.text}"></th:block></h2>
+            <p class="decision-meta" th:text="${#temporals.format(notification.createdAt, 'dd.MM.yyyy HH:mm')} + ' UTC'"></p>
+            <blockquote th:if="${!#strings.isEmpty(notification.detail)}" th:text="${#strings.abbreviate(notification.detail, 200)}"></blockquote>
+            <a class="btn btn-soft notification-appeal" th:if="${notification.appealable}"
+               th:href="@{/decisions(appeal=${notification.decisionId})} + '#decision-' + ${notification.decisionId}">Appeal</a>
+        </article>
+        <p class="form-subtitle" th:if="${#lists.isEmpty(notifications)}">Nothing yet.</p>
+    </div>
+</main>
+
+<footer id="layoutFooter">
+    <p>&copy; <span th:text="${#dates.year(#dates.createNow())}"></span> - SocialPath</p>
+</footer>
+</body>
+</html>

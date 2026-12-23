@@ -37,6 +37,29 @@ class FeedE2eTest extends EndToEndTest {
     }
 
     @Test
+    void someonesPost_AndPage_AreReported() {
+        Someone bob = someone();
+        bob.posts().publish(null, "Buy my watches", List.of());
+        Program program = program(someone());
+        program.type("Search...", bob.name());
+        program.click("Search");
+        program.open(bob.name());
+
+        Part post = program.post("Buy my watches");
+        post.click("Report");
+        post.choose("Reason", "OTHER");
+        post.click("Send report");
+        post.sees("Describe what is wrong.");
+        post.choose("Reason", "SPAM");
+        post.click("Send report");
+        post.sees("Reported");
+
+        program.click("Report user");
+        program.click("Send report");
+        program.doesNotSee("Report user");
+    }
+
+    @Test
     void aPhoto_IsPublishedAndShown() throws IOException {
         File photo = photo(Color.ORANGE);
         Program program = program(someone());

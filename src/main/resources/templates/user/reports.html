@@ -12,14 +12,15 @@
     <th:block th:replace="~{shared/head :: common}"></th:block>
 </head>
 <body>
-<div th:insert="~{shared/layout2 :: #layoutHeader}"></div>
+<th:block th:replace="~{shared/moderationHeader :: header}"></th:block>
 
 <main class="form-page">
     <div class="form-card decisions">
+        <section th:replace="~{shared/moderationHeader :: block}"></section>
         <h1 class="form-title">My reports</h1>
         <p class="form-subtitle">What has become of the reports you have sent.</p>
 
-        <article class="decision" th:each="report : ${reports}">
+        <article class="decision" th:each="report : ${reports}" th:id="'report-' + ${report.id}">
             <h2><th:block th:text="${report.post ? 'A post of ' : 'About '}"></th:block><a
                 th:href="@{/user/anotherUserPage(anotherUserLogin=${report.login})}" th:text="${report.name}"></a></h2>
             <p class="decision-meta" th:text="${report.reason + ' · ' + #temporals.format(report.createdAt, 'dd.MM.yyyy HH:mm') + ' UTC'}"></p>

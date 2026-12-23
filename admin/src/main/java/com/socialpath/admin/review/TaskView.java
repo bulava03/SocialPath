@@ -9,8 +9,11 @@ import java.util.List;
  * @param user who the report is about
  * @param post the reported post or comment, or null when the user is reported
  * @param reports what people say about it, without telling who they are
+ * @param mainReason the reason most of them give
+ * @param record how often the user has been punished before
  */
-public record TaskView(long id, Person user, Post post, List<Reported> reports) {
+public record TaskView(long id, Person user, Post post, List<Reported> reports, Reason mainReason,
+                       UserRecord record) {
 
     /**
      * One report.

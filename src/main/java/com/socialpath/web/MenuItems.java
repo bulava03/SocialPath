@@ -2,6 +2,7 @@ package com.socialpath.web;
 
 import com.socialpath.security.SecurityUser;
 import com.socialpath.service.DecisionService;
+import com.socialpath.service.NotificationService;
 import com.socialpath.service.ReportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -17,6 +18,7 @@ public class MenuItems {
 
     private final DecisionService decisions;
     private final ReportService reports;
+    private final NotificationService notifications;
 
     public boolean isDecisions() {
         return viewer(decisions::anyAbout);
@@ -24,6 +26,16 @@ public class MenuItems {
 
     public boolean isReports() {
         return viewer(reports::anyOf);
+    }
+
+    /**
+     * The number on the bell.
+     * @return how many notifications the user has not read
+     */
+    public int getUnread() {
+        Authentication who = SecurityContextHolder.getContext().getAuthentication();
+        return who != null && who.getPrincipal() instanceof SecurityUser viewer
+                ? notifications.unread(viewer.getUsername()) : 0;
     }
 
     private static boolean viewer(Predicate<String> has) {

@@ -83,6 +83,26 @@ class Navigator {
         open(() -> SecurityPage.of(session, this, tab));
     }
 
+    void openReports() {
+        open(() -> ModerationPages.reports(session, this));
+    }
+
+    /**
+     * Opens the notifications.
+     * @param onRead runs when they have been read
+     */
+    void openNotifications(Runnable onRead) {
+        open(() -> ModerationPages.notifications(session, this, onRead));
+    }
+
+    /**
+     * Opens the decisions about the user.
+     * @param appeal the decision to appeal against, or null
+     */
+    void openDecisions(Long appeal) {
+        open(() -> ModerationPages.decisions(session, this, appeal));
+    }
+
     void back() {
         if (!before.isEmpty()) {
             current = before.pop();

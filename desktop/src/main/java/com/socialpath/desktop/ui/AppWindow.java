@@ -2,9 +2,11 @@ package com.socialpath.desktop.ui;
 
 import com.socialpath.desktop.api.ApiClient;
 import com.socialpath.desktop.api.ApiException;
+import com.socialpath.desktop.api.ModerationApi;
 import com.socialpath.desktop.api.RegistrationApi;
 import com.socialpath.desktop.api.ServerUnavailableException;
 import com.socialpath.desktop.api.ThemeApi;
+import com.socialpath.desktop.model.Block;
 import com.socialpath.desktop.model.Confirmation;
 import com.socialpath.desktop.model.Themes;
 import com.socialpath.desktop.model.UserSummary;
@@ -30,15 +32,16 @@ public class AppWindow extends StackPane {
     private final ApiClient client;
     private final Backdrop backdrop = new Backdrop();
     private final ThemeKeeper themes;
-    private MainView main;
+    private Runnable closeShown = () -> { };
 
     /**
      * What the main screen starts with.
      * @param user the account
      * @param themes its themes, or null when they could not be loaded
      * @param deviceIsDark how the computer is set
+     * @param block the block of the account, or null
      */
-    private record Start(UserSummary user, Themes themes, boolean deviceIsDark) {
+    private record Start(UserSummary user, Themes themes, boolean deviceIsDark, Block block) {
     }
 
     /**
@@ -83,10 +86,8 @@ public class AppWindow extends StackPane {
 
     /** Stops what the shown page keeps running. */
     public void close() {
-        if (main != null) {
-            main.close();
-            main = null;
-        }
+        closeShown.run();
+        closeShown = () -> { };
     }
 
     private void failToContinue(Exception error) {
@@ -138,12 +139,16 @@ public class AppWindow extends StackPane {
                 path -> browser.accept(client.link(path)), this::enter, () -> signIn(null))));
     }
 
-    // The theme comes with the account, so the pages appear in it at once.
+    // The theme comes with the account, so the pages appear in it at once. A blocked account has only the block.
     private Start start(UserSummary user) {
+        Block block = new ModerationApi(client).overview().block();
+        if (block != null) {
+            return new Start(user, null, false, block);
+        }
         try {
-            return new Start(user, new ThemeApi(client).themes(), deviceIsDark.getAsBoolean());
+            return new Start(user, new ThemeApi(client).themes(), deviceIsDark.getAsBoolean(), null);
         } catch (ApiException | ServerUnavailableException e) {
-            return new Start(user, null, false);
+            return new Start(user, null, false, null);
         }
     }
 
@@ -154,16 +159,24 @@ public class AppWindow extends StackPane {
             showMain(start);
         }, error -> {
             setDisable(false);
-            showMain(new Start(user, null, false));
+            failToContinue(error);
         });
     }
 
     private void showMain(Start start) {
-        Session session = new Session(client, start.user(), tasks, browser, this::sessionEnded);
+        // A block found out later leads back to the start, which then opens the screen about it, and the other way round.
+        Session session = new Session(client, start.user(), tasks, browser, this::sessionEnded, this::open);
+        if (start.block() != null) {
+            themes.end();
+            BlockedView view = new BlockedView(session, start.block(), this::open, this::signOut);
+            show(view);
+            closeShown = view::close;
+            return;
+        }
         themes.begin(session, start.themes(), start.deviceIsDark());
         MainView view = new MainView(session, this::signOut);
         show(view);
-        main = view;
+        closeShown = view::close;
     }
 
     private void signOut() {

@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- The administrators' part of the database, drawn like db-schema.html. -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="db-schema.css"></head>
-<body><div id="c" style="height:860px"><svg id="s" width="1360" height="860"></svg>
+<body><div id="c" style="height:1030px"><svg id="s" width="1360" height="1030"></svg>
 <div id="legend"></div></div>
 <script>
 const T={
@@ -9,15 +9,16 @@ const T={
  publications:{x:40,y:190,ref:1,cols:[["id","PK"],["…"]],note:"the site's table"},
  reports:{x:380,y:30,cols:[["id","PK"],["kind"],["task_id","FK"],["user_login","FK"],["publication_id","FK"],["reporter_login","FK"],["reason, comment, created_at"],["post_ref, parent_ref"],["outcome, closed_at"]],note:"written by the site"},
  review_tasks:{x:720,y:30,cols:[["id","PK"],["kind, status"],["assignee_login","FK"],["user_login, publication_id","FK"],["open_publication","UK"],["open_user","UK"],["created_at, assigned_at, closed_at"]]},
- decisions:{x:720,y:290,cols:[["id","PK"],["task_id","FK"],["admin_login","FK"],["user_login","FK"],["overturned_by","FK"],["kind, reason"],["post_text"],["made_at, blocked_until, lifted_at"],["restorable_until, parent_ref, moot_at"]]},
- appeals:{x:380,y:330,cols:[["id","PK"],["decision_id","FK UK"],["assignee_login","FK"],["text"],["status, conclusion"],["created_at, assigned_at, closed_at"]]},
+ decisions:{x:720,y:290,cols:[["id","PK"],["task_id","FK"],["admin_login","FK"],["user_login","FK"],["overturned_by, closed_with","FK"],["kind, reason, note"],["post_text"],["made_at, blocked_until, lifted_at"],["restorable_until, parent_ref"],["moot_at, moot_reason"]]},
+ appeals:{x:380,y:330,cols:[["id","PK"],["decision_id, instance","FK UK"],["assignee_login","FK"],["text"],["status, conclusion"],["created_at, assigned_at, closed_at"]]},
  site_admins:{x:1060,y:100,cols:[["login","PK FK"],["appointed_at, removed_at"],["active"]],note:"login refers to users"},
  admin_accounts:{x:1060,y:300,cols:[["login","PK FK"],["password"],["code_hash, code_expires_at"],["failed_attempts, locked_until"],["has_password"]]},
  admin_sessions:{x:1060,y:520,cols:[["token_hash","PK"],["login","FK"],["created_at, last_seen_at"]]},
  log_outbox:{x:40,y:400,lone:1,cols:[["id","PK"],["event_id","UK"],["journal, action, actor"],["happened_at, details"]],note:"log on its way to MongoDB"},
+ notifications:{x:40,y:770,cols:[["id","PK"],["user_login","FK"],["decision_id, report_id","FK"],["kind"],["created_at, read_at"]],note:"under the bell on the site"},
  deleted_files:{x:40,y:610,lone:1,cols:[["file_id","PK"],["expired"]],note:"hidden by the site, removed once expired"},
- deleted_publications:{x:720,y:600,cols:[["id","PK"],["decision_id","FK"],["author_login","FK"],["group_id, parent_id, root_id"],["text, created_at"]],note:"kept to be restored"},
- deleted_publication_media:{x:380,y:600,cols:[["publication_id","PK FK"],["media_order","PK"],["file_id"]]},
+ deleted_publications:{x:720,y:630,cols:[["id","PK"],["decision_id","FK"],["author_login","FK"],["group_id, parent_id, root_id"],["text, created_at"]],note:"kept to be restored"},
+ deleted_publication_media:{x:380,y:630,cols:[["publication_id","PK FK"],["media_order","PK"],["file_id"]]},
 };
 </script>
 <script src="db-schema.js"></script>
@@ -29,7 +30,7 @@ const T={
 {const y=Y("review_tasks","assignee_login"),y2=Y("site_admins","login");link([[b.review_tasks.r,y],[1005,y],[1005,y2-6],[b.site_admins.l,y2-6]],"zeroMany","zeroOne")}
 link([[850,b.decisions.t],[850,b.review_tasks.b]],"zeroMany","zeroOne");
 {const y=Y("decisions","admin_login"),y2=Y("site_admins","appointed_at");link([[b.decisions.r,y],[1005,y],[1005,y2],[b.site_admins.l,y2]],"zeroMany","zeroOne")}
-{const y=Y("appeals","decision_id"),y2=Y("decisions","id");link([[b.appeals.r,y],[668,y],[668,y2],[b.decisions.l,y2]],"zeroOne","one")}
+{const y=Y("appeals","decision_id"),y2=Y("decisions","id");link([[b.appeals.r,y],[668,y],[668,y2],[b.decisions.l,y2]],"zeroMany","one")}
 {const y=Y("decisions","overturned_by"),y2=Y("appeals","text");link([[b.decisions.l,y],[692,y],[692,y2],[b.appeals.r,y2]],"zeroMany","zeroOne")}
 link([[1190,b.admin_accounts.t],[1190,b.site_admins.b]],"zeroOne","one");
 link([[1190,b.admin_sessions.t],[1190,b.admin_accounts.b]],"zeroMany","one");
@@ -38,6 +39,7 @@ link([[850,b.deleted_publications.t],[850,b.decisions.b]],"zeroMany","one");
 lab(1060,b.admin_sessions.b+60,"Not drawn: other user_login, author_login");
 lab(1060,b.admin_sessions.b+76,"and publication_id refer to the site's");
 lab(1060,b.admin_sessions.b+92,"tables, reporter_login to users,");
-lab(1060,b.admin_sessions.b+108,"appeals.assignee_login to site_admins.");
+lab(1060,b.admin_sessions.b+108,"appeals.assignee_login to site_admins,");
+lab(1060,b.admin_sessions.b+124,"closed_with to another decision.");
 legend();
 </script></body></html>

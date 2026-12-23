@@ -40,7 +40,8 @@ public class TaskDistributor {
                 continue;
             }
         }
-        tasks.closeReportsOfGonePosts();
+        tasks.reportsOfGonePosts().forEach(report ->
+                transaction.executeWithoutResult(status -> tasks.closeReport(report.id(), report.outcome())));
         for (Long id : tasks.gone()) {
             transaction.executeWithoutResult(status -> tasks.lockOpen(id).ifPresent(task -> {
                 tasks.close(id, "GONE", "POST_GONE");

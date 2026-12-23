@@ -91,11 +91,11 @@ public class ReportService {
      */
     public List<ReportView> of(String reporter) {
         return jdbc.query("""
-                SELECT r.kind, r.reason, r.comment, r.created_at, r.outcome, r.closed_at, r.user_login,
+                SELECT r.id, r.kind, r.reason, r.comment, r.created_at, r.outcome, r.closed_at, r.user_login,
                     u.first_name, u.last_name, p.text
                 FROM reports r JOIN users u ON u.login = r.user_login LEFT JOIN publications p ON p.id = r.publication_id
                 WHERE r.reporter_login = ? ORDER BY r.id DESC
-                """, (row, number) -> new ReportView(row.getString("kind").equals("PUBLICATION"),
+                """, (row, number) -> new ReportView(row.getLong("id"), row.getString("kind").equals("PUBLICATION"),
                 row.getString("user_login"),
                 row.getString("first_name") + (row.getString("last_name") == null ? "" : " " + row.getString("last_name")),
                 row.getString("text"), ReportReason.valueOf(row.getString("reason")).getLabel(), row.getString("comment"),
@@ -103,7 +103,7 @@ public class ReportService {
                 row.getObject("closed_at", LocalDateTime.class)), reporter);
     }
 
-    private static String stateOf(String outcome) {
+    static String stateOf(String outcome) {
         if (outcome == null) {
             return "Being considered";
         }
