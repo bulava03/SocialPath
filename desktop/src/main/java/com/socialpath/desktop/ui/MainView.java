@@ -1,6 +1,5 @@
 package com.socialpath.desktop.ui;
 
-import com.socialpath.desktop.model.UserSummary;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.MenuButton;
@@ -69,18 +68,13 @@ class MainView extends BorderPane {
         menu.setGraphic(avatar);
         menu.setAccessibleText("Menu");
         menu.getStyleClass().add("avatar-menu");
-        show(session.userProperty().get(), avatar);
-        session.userProperty().addListener((property, before, now) -> show(now, avatar));
+        avatar.follow(session.userProperty(), session.images());
         menu.getItems().addAll(item("My page", navigator::home),
                 item("Personal information", navigator::openProfileForm),
                 item("Settings", () -> navigator.openSecurity(SecurityTab.PASSWORD)),
                 item("Create a group", navigator::openNewGroup),
                 new SeparatorMenuItem(), item("Log out", onSignOut));
         return menu;
-    }
-
-    private void show(UserSummary user, Avatar avatar) {
-        avatar.show(user.imageId(), session.images());
     }
 
     private static MenuItem item(String text, Runnable action) {

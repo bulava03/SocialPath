@@ -67,7 +67,8 @@ class Composer extends VBox {
     static Composer forPost(Session session, Publisher publisher, Consumer<Post> onPublished) {
         Composer composer = new Composer(session, "What's new?", 2, publisher, onPublished);
         composer.getStyleClass().add("surface");
-        Avatar avatar = new Avatar(44, session.userProperty().get().imageId(), session.images());
+        Avatar avatar = new Avatar(44);
+        avatar.follow(session.userProperty(), session.images());
         VBox fields = new VBox(10, composer.fields());
         HBox.setHgrow(fields, Priority.ALWAYS);
         composer.getChildren().add(new HBox(12, avatar, fields));

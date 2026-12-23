@@ -1,6 +1,10 @@
 package com.socialpath.desktop.ui;
 
 import com.socialpath.desktop.SocialPathApp;
+import com.socialpath.desktop.model.UserSummary;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.ObservableValue;
+import javafx.beans.value.WeakChangeListener;
 import javafx.scene.image.Image;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -16,6 +20,8 @@ class Avatar extends StackPane {
 
     private final CoverImage picture = new CoverImage();
     private String shownId;
+    /** Kept here, as nothing else holds it. */
+    private ChangeListener<UserSummary> ownPicture;
 
     Avatar(double size) {
         getStyleClass().add("avatar");
@@ -49,6 +55,18 @@ class Avatar extends StackPane {
                 }
             });
         }
+    }
+
+    /**
+     * Shows the user's own picture, also after they change it.
+     * @param user the signed-in user
+     * @param images loads the picture
+     */
+    void follow(ObservableValue<UserSummary> user, Images images) {
+        show(user.getValue().imageId(), images);
+        ownPicture = (property, before, now) -> show(now.imageId(), images);
+        // Weak: the user outlives the pages, which must not be kept in memory by this.
+        user.addListener(new WeakChangeListener<>(ownPicture));
     }
 
     void show(Image image) {
