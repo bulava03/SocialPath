@@ -1,4 +1,4 @@
-package com.socialpath.log;
+package com.socialpath.admin.log;
 
 import com.mongodb.MongoBulkWriteException;
 import com.mongodb.WriteConcern;

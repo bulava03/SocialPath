@@ -1,4 +1,4 @@
-package com.socialpath.log;
+package com.socialpath.admin.log;
 
 import java.util.Locale;
 

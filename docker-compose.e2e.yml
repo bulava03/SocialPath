@@ -15,6 +15,9 @@ services:
   setup:
     environment:
       SUPERADMIN_PASSWORD: superadmin-for-tests
+  admin:
+    ports: !override
+      - "127.0.0.1:8091:8090"
   # Its own test inbox on 8026, which the tests read letters from.
   mailpit:
     ports: !override

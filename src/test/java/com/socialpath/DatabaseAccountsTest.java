@@ -4,8 +4,6 @@ import com.mongodb.MongoException;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoCollection;
-import com.socialpath.log.Journal;
-import com.socialpath.log.LogStore;
 import com.socialpath.setup.MongoAccounts;
 import com.socialpath.setup.MySqlAccounts;
 import org.bson.Document;
@@ -17,7 +15,6 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -59,16 +56,19 @@ class DatabaseAccountsTest extends MigrationTest {
     }
 
     @Test
-    void theSite_WorksWithItsData_ButOnlyReadsTheAdministrators() {
+    void theSite_WorksWithItsData_ButKnowsNothingOfTheAdministrators() {
+        accounts.site(PASSWORD);
+        // As an earlier version of the setup left it.
+        jdbc.execute("GRANT SELECT ON site_admins TO " + MySqlAccounts.SITE);
         accounts.site(PASSWORD);
         JdbcTemplate site = as(MySqlAccounts.SITE, PASSWORD);
 
         site.update("INSERT INTO publications (author_login, text, created_at) VALUES ('anna', 'Hi', NOW(6))");
         site.update("CALL delete_thread((SELECT id FROM publications))");
-        site.update("DELETE FROM log_outbox");
-        assertEquals(0, site.queryForObject("SELECT COUNT(*) FROM site_admins WHERE active", Integer.class));
-
-        refused(site, "INSERT INTO site_admins (login, appointed_at) VALUES ('anna', NOW(6))",
+        refused(site, "SELECT * FROM site_admins", "SELECT * FROM admin_accounts", "SELECT * FROM admin_sessions",
+                "SELECT * FROM log_outbox", "DELETE FROM log_outbox",
+                "INSERT INTO admin_accounts (login, password) VALUES ('anna', 'hash')",
+                "INSERT INTO site_admins (login, appointed_at) VALUES ('anna', NOW(6))",
                 "UPDATE site_admins SET removed_at = NULL",
                 "DELETE FROM site_admins",
                 "TRUNCATE site_admins",
@@ -78,6 +78,27 @@ class DatabaseAccountsTest extends MigrationTest {
                 "CREATE USER intruder",
                 "GRANT INSERT ON site_admins TO " + MySqlAccounts.SITE,
                 "SELECT * FROM mysql.user");
+    }
+
+    @Test
+    void theAdministratorsServer_AppointsNobody_AndSeesNoPasswordsOfUsers() {
+        accounts.admin(PASSWORD);
+        JdbcTemplate admin = as(MySqlAccounts.ADMIN, PASSWORD);
+        jdbc.update("INSERT INTO site_admins (login, appointed_at) VALUES ('anna', UTC_TIMESTAMP(6))");
+        jdbc.update("INSERT INTO admin_accounts (login) VALUES ('anna')");
+
+        admin.update("UPDATE admin_accounts SET password = 'hash', code_hash = NULL WHERE login = 'anna'");
+        admin.update("INSERT INTO admin_sessions (token_hash, login, created_at, last_seen_at) "
+                + "VALUES ('1', 'anna', NOW(6), NOW(6))");
+        admin.update("DELETE FROM log_outbox");
+        assertEquals("Anna", admin.queryForObject("SELECT first_name FROM users JOIN site_admins USING (login)",
+                String.class));
+
+        refused(admin, "INSERT INTO site_admins (login, appointed_at) VALUES ('anna', NOW(6))",
+                "UPDATE site_admins SET removed_at = NULL", "DELETE FROM site_admins",
+                "INSERT INTO admin_accounts (login) VALUES ('anna')", "DELETE FROM admin_accounts",
+                "SELECT password FROM users", "SELECT email FROM users", "UPDATE users SET password = 'x'",
+                "SELECT * FROM user_sessions", "CREATE TABLE another (id INT)");
     }
 
     @Test
@@ -91,7 +112,14 @@ class DatabaseAccountsTest extends MigrationTest {
         superadmin.update("INSERT INTO log_outbox (event_id, journal, happened_at, action, details) "
                 + "VALUES ('1', 'SUPERADMIN_ACTIONS', UTC_TIMESTAMP(6), 'REMOVE_ADMIN', '{}')");
 
-        refused(superadmin, "SELECT password FROM users", "SELECT email FROM users", "SELECT * FROM users",
+        superadmin.update("INSERT IGNORE INTO admin_accounts (login) VALUES ('anna')");
+        superadmin.update("UPDATE admin_accounts SET password = NULL, code_hash = 'c', code_expires_at = NOW(6) "
+                + "WHERE login = 'anna'");
+        superadmin.update("DELETE FROM admin_sessions WHERE login = 'anna'");
+
+        refused(superadmin, "SELECT password FROM admin_accounts", "SELECT code_hash FROM admin_accounts",
+                "INSERT INTO admin_accounts (login, password) VALUES ('anna', 'hash')", "SELECT * FROM admin_sessions",
+                "SELECT password FROM users", "SELECT email FROM users", "SELECT * FROM users",
                 "UPDATE users SET first_name = 'Eve'", "DELETE FROM users", "SELECT * FROM publications",
                 "DELETE FROM site_admins", "DELETE FROM log_outbox", "UPDATE log_outbox SET actor = 'anna'");
     }
@@ -131,13 +159,13 @@ class DatabaseAccountsTest extends MigrationTest {
         try (MongoClient owner = mongo("root", "root", "admin")) {
             MongoAccounts log = new MongoAccounts(owner, "log");
             for (int i = 0; i < 2; i++) {
-                log.site("site-password");
+                log.admin("admin-password");
                 log.superadmin("superadmin-password");
             }
-            try (MongoClient site = mongo(MySqlAccounts.SITE, "site-password", "log")) {
-                LogStore store = new LogStore(site, "log");
-                store.add(Journal.SUPERADMIN_ACTIONS, List.of(new Document("_id", "1").append("action", "APPOINT_ADMIN")));
-                MongoCollection<Document> events = site.getDatabase("log").getCollection("superadmin_actions");
+            try (MongoClient admin = mongo(MySqlAccounts.ADMIN, "admin-password", "log")) {
+                MongoCollection<Document> events = admin.getDatabase("log").getCollection("superadmin_actions");
+                events.createIndex(new Document("at", -1));
+                events.insertOne(new Document("_id", "1").append("action", "APPOINT_ADMIN"));
                 assertThrows(MongoException.class, () -> events.deleteMany(new Document()));
                 assertThrows(MongoException.class,
                         () -> events.updateMany(new Document(), new Document("$set", new Document("action", "NOTHING"))));

@@ -3,6 +3,7 @@ package com.socialpath.setup;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
+import java.util.Set;
 
 /** The accounts in MySQL and what each of them may do. */
 public class MySqlAccounts {
@@ -12,7 +13,13 @@ public class MySqlAccounts {
     /** The account of the superadmin's program. */
     public static final String SUPERADMIN = "superadmin";
 
+    /** The account of the administrators' server. */
+    public static final String ADMIN = "socialpath_admin";
+
     private static final String ADMINS_TABLE = "site_admins";
+    /** What the site has no business with. */
+    private static final Set<String> CLOSED_TO_SITE = Set.of(ADMINS_TABLE, "admin_accounts", "admin_sessions",
+            "log_outbox");
 
     private final JdbcTemplate jdbc;
     private final String database;
@@ -28,8 +35,9 @@ public class MySqlAccounts {
     }
 
     /**
-     * Lets the site work with its data, and only read who the administrators
-     * are. It cannot change the schema either.
+     * Lets the site work with its data. Of the administrators it knows
+     * nothing: not who they are, nor how they sign in, nor what they do. It
+     * cannot change the schema either.
      * @param password the password
      */
     public void site(String password) {
@@ -39,10 +47,32 @@ public class MySqlAccounts {
                 WHERE table_schema = ? AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'
                 """, String.class, database);
         for (String table : tables) {
-            grant(table.equals(ADMINS_TABLE) ? "SELECT" : "SELECT, INSERT, UPDATE, DELETE", table, SITE);
+            if (CLOSED_TO_SITE.contains(table)) {
+                // Given by earlier versions of this setup.
+                jdbc.execute("REVOKE IF EXISTS ALL PRIVILEGES ON TABLE `" + database + "`.`" + table + "` FROM '" + SITE
+                        + "'@'%'");
+            } else {
+                grant("SELECT, INSERT, UPDATE, DELETE", table, SITE);
+            }
         }
         // For deleting threads; the procedure works with its author's rights.
         grant("EXECUTE", "PROCEDURE", "delete_thread", SITE);
+    }
+
+    /**
+     * Lets the administrators' server sign administrators in and carry the
+     * log to MongoDB. It cannot appoint anybody, and sees no passwords or
+     * contacts of the site's users.
+     * @param password the password
+     */
+    public void admin(String password) {
+        account(ADMIN, password, "");
+        grant("SELECT", ADMINS_TABLE, ADMIN);
+        grant("SELECT (login, first_name, last_name)", "users", ADMIN);
+        grant("SELECT, UPDATE (password, code_hash, code_expires_at, failed_attempts, locked_until)", "admin_accounts",
+                ADMIN);
+        grant("SELECT, INSERT, UPDATE, DELETE", "admin_sessions", ADMIN);
+        grant("SELECT, INSERT, DELETE", "log_outbox", ADMIN);
     }
 
     /**
@@ -61,6 +91,10 @@ public class MySqlAccounts {
         grant("SELECT, INSERT, UPDATE (removed_at, appointed_at)", ADMINS_TABLE, SUPERADMIN);
         grant("SELECT (login, first_name, last_name, pending_since)", "users", SUPERADMIN);
         grant("SELECT, INSERT", "log_outbox", SUPERADMIN);
+        // Gives out one-time codes and takes passwords away, without seeing any.
+        grant("SELECT (login, has_password), INSERT (login), "
+                + "UPDATE (password, code_hash, code_expires_at, failed_attempts, locked_until)", "admin_accounts", SUPERADMIN);
+        grant("SELECT (login), DELETE", "admin_sessions", SUPERADMIN);
     }
 
     private void account(String name, String password, String options) {

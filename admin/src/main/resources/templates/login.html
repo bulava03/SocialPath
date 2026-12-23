@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="narrow">
+    <form class="panel form" method="post" th:action="@{/login}">
+        <h1>Sign in</h1>
+        <p class="muted">With the login and password of an administrator, not those of the site.</p>
+        <label for="login">Login</label>
+        <input id="login" name="login" autocomplete="username" autofocus required th:value="${login}">
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" autocomplete="current-password" required>
+        <p class="error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <button class="btn btn-primary" type="submit">Sign in</button>
+        <p class="muted">Have a one-time code? <a href="/activate">Choose a password</a></p>
+    </form>
+</main>
+</body>
+</html>

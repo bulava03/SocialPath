@@ -5,10 +5,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Turns on @Scheduled methods (the video conversion worker, the cleanup of
- * expired sessions, the log on its way to MongoDB). They run side by side
- * (spring.task.scheduling.pool.size), so a long conversion holds up nothing
- * else; a method never overlaps itself, so there is at most one conversion
- * per instance.
+ * expired sessions). Spring runs them on a single scheduler thread, so at
+ * most one conversion runs per instance.
  */
 @Configuration
 @EnableScheduling

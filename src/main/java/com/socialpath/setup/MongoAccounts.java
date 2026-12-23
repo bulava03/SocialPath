@@ -23,12 +23,14 @@ public class MongoAccounts {
     }
 
     /**
-     * Lets the site add to the log and read it.
+     * Lets the administrators' server add to the log and read it.
      * @param password the password
      */
-    public void site(String password) {
+    public void admin(String password) {
+        // The site carried the log in an earlier version.
+        drop(MySqlAccounts.SITE);
         role("log_writer", List.of("find", "insert", "createCollection", "createIndex"));
-        account(MySqlAccounts.SITE, password, "log_writer");
+        account(MySqlAccounts.ADMIN, password, "log_writer");
     }
 
     /**
@@ -37,13 +39,17 @@ public class MongoAccounts {
      */
     public void superadmin(String password) {
         if (password == null) {
-            if (exists("usersInfo", MySqlAccounts.SUPERADMIN, "users")) {
-                database.runCommand(new Document("dropUser", MySqlAccounts.SUPERADMIN));
-            }
+            drop(MySqlAccounts.SUPERADMIN);
             return;
         }
         role("log_reader", List.of("find"));
         account(MySqlAccounts.SUPERADMIN, password, "log_reader");
+    }
+
+    private void drop(String login) {
+        if (exists("usersInfo", login, "users")) {
+            database.runCommand(new Document("dropUser", login));
+        }
     }
 
     private boolean exists(String command, String what, String field) {

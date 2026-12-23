@@ -43,6 +43,9 @@ jobs:
       - name: Build and test
         run: ./mvnw --batch-mode verify
 
+      - name: Build and test the admin server
+        run: ./mvnw --batch-mode -f admin/pom.xml verify
+
       - name: Build and test the superadmin program
         run: ./mvnw --batch-mode -f superadmin/pom.xml verify
 
@@ -171,6 +174,16 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build the image of the admin server
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: admin/Dockerfile
+          load: true
+          tags: socialpath-e2e-admin
+          cache-from: type=gha,scope=admin
+          cache-to: type=gha,mode=max,scope=admin
+
       - name: Start the application
         working-directory: .
         run: docker compose -p socialpath-e2e -f docker-compose.yml -f docker-compose.e2e.yml up --no-build --detach
@@ -186,7 +199,7 @@ jobs:
         run: npm ci && npx playwright install --with-deps chromium
 
       - name: Wait for the application
-        run: timeout 180 bash -c 'until curl -sf http://localhost:8081/ > /dev/null; do sleep 3; done'
+        run: timeout 180 bash -c 'until curl -sf http://localhost:8081/ > /dev/null && curl -sf http://localhost:8091/login > /dev/null; do sleep 3; done'
 
       - name: Run browser tests
         run: npx playwright test
@@ -230,4 +243,4 @@ jobs:
       - name: Show application logs
         if: failure()
         working-directory: .
-        run: docker compose -p socialpath-e2e logs app
+        run: docker compose -p socialpath-e2e logs setup app admin

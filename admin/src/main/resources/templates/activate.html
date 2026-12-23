@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="narrow">
+    <form class="panel form" method="post" th:action="@{/activate}">
+        <h1>Choose a password</h1>
+        <p class="muted">The one-time code comes from whoever appointed you and works for 24 hours.</p>
+        <label for="login">Login</label>
+        <input id="login" name="login" autocomplete="username" autofocus required th:value="${login}">
+        <label for="code">One-time code</label>
+        <input id="code" name="code" autocomplete="one-time-code" required th:value="${code}">
+        <label for="password">New password</label>
+        <input id="password" type="password" name="password" autocomplete="new-password" required>
+        <p class="muted">At least 12 characters, and not the one you use on the site.</p>
+        <label for="repeated">Repeat the password</label>
+        <input id="repeated" type="password" name="repeated" autocomplete="new-password" required>
+        <p class="error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <button class="btn btn-primary" type="submit">Save and sign in</button>
+        <p class="muted"><a href="/login">Back to signing in</a></p>
+    </form>
+</main>
+</body>
+</html>

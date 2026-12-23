@@ -11,7 +11,8 @@ import java.util.Map;
 /**
  * Prepares the databases before the site starts, as a program of its own
  * (the "setup" service in docker-compose.yml): updates the schema and gives
- * the site and the superadmin's program an account each. Only this program
+ * the site, the administrators' server and the superadmin's program an
+ * account each. Only this program
  * knows the passwords of the databases' owners, so whoever breaks into the
  * site still cannot appoint an administrator. Running it again changes only
  * what has to be changed.
@@ -33,11 +34,12 @@ public final class DatabaseSetup {
         Flyway.configure().dataSource(owner).load().migrate();
         MySqlAccounts mySql = new MySqlAccounts(new JdbcTemplate(owner), database);
         mySql.site(env.get("DB_PASSWORD"));
+        mySql.admin(env.get("DB_ADMIN_PASSWORD"));
         mySql.superadmin(superadminPassword);
 
         try (MongoClient client = MongoClients.create(env.get("MONGO_OWNER_URI"))) {
             MongoAccounts mongo = new MongoAccounts(client, env.getOrDefault("MONGO_DATABASE", "socialpath_log"));
-            mongo.site(env.get("MONGO_PASSWORD"));
+            mongo.admin(env.get("MONGO_PASSWORD"));
             mongo.superadmin(superadminPassword);
         }
         System.out.println(superadminPassword == null
