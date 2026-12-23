@@ -65,6 +65,7 @@ public class SecurityConfig {
                                 "/email/confirm",
                                 // Checks by itself who may see it: also users with a blocked account.
                                 "/decisions/**",
+                                "/api/decisions/**",
                                 // Answers 404 unless the demo inbox is on (DemoSmsController).
                                 "/dev/sms",
                                 "/dev/sms/messages",

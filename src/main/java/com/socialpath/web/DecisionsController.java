@@ -2,13 +2,9 @@ package com.socialpath.web;
 
 import com.socialpath.entity.User;
 import com.socialpath.security.AuthCookie;
-import com.socialpath.security.SecurityUser;
 import com.socialpath.service.DecisionService;
 import com.socialpath.service.HandleAvatarService;
-import com.socialpath.service.UserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -17,8 +13,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-
-import java.util.Optional;
 
 /**
  * The administrators' decisions about the user, with appeals. A user with a
@@ -33,14 +27,13 @@ public class DecisionsController {
     private static final String SIGN_IN = "redirect:/";
 
     private final DecisionService decisions;
-    private final UserService userService;
     private final HandleAvatarService handleAvatarService;
-    private final AuthCookie authCookie;
+    private final DecisionReader reader;
 
     @GetMapping
     public String page(@CookieValue(name = AuthCookie.APPEALS, required = false) String pass,
                        Model model) {
-        User user = whose(pass);
+        User user = reader.find(pass).orElse(null);
         return user == null ? SIGN_IN : show(user, model);
     }
 
@@ -55,7 +48,7 @@ public class DecisionsController {
     @PostMapping("/{id}/appeal")
     public String appeal(@CookieValue(name = AuthCookie.APPEALS, required = false) String pass,
                          @PathVariable long id, @RequestParam String text, Model model) {
-        User user = whose(pass);
+        User user = reader.find(pass).orElse(null);
         if (user == null) {
             return SIGN_IN;
         }
@@ -70,18 +63,8 @@ public class DecisionsController {
         return "redirect:/decisions";
     }
 
-    private static Optional<User> signedIn() {
-        Authentication who = SecurityContextHolder.getContext().getAuthentication();
-        return who != null && who.getPrincipal() instanceof SecurityUser viewer
-                ? Optional.of(viewer.getUser()) : Optional.empty();
-    }
-
-    private User whose(String pass) {
-        return signedIn().or(() -> authCookie.appealing(pass).map(userService::findByLogin)).orElse(null);
-    }
-
     private String show(User user, Model model) {
-        model.addAttribute("signedIn", signedIn().isPresent());
+        model.addAttribute("signedIn", reader.signedIn().isPresent());
         model.addAttribute("decisions", decisions.about(user.getLogin()));
         handleAvatarService.handleAvatar(user, model, false);
         return "user/decisions";

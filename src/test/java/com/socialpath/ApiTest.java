@@ -3,6 +3,8 @@ package com.socialpath;
 import com.socialpath.dto.response.FeedPage;
 import com.socialpath.dto.response.PublicationPresentable;
 import com.socialpath.dto.response.RepliesPage;
+import com.socialpath.dto.response.DecisionView;
+import com.socialpath.dto.response.ReportView;
 import com.socialpath.entity.PhoneCode;
 import com.socialpath.entity.Publication;
 import com.socialpath.entity.User;
@@ -10,6 +12,7 @@ import com.socialpath.security.JwtTokenFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 
+import org.springframework.http.MediaType;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -76,6 +79,42 @@ class ApiTest extends ApiTestSupport {
                     .andExpect(jsonPath("$.error").isNotEmpty());
         }
         verify(sessionService, never()).open(any(), any(), any());
+    }
+
+    @Test
+    void aBlockedUser_GetsAPass_ForTheDecisionsAlone() throws Exception {
+        user("banned").setBan(LocalDateTime.of(9999, 12, 31, 0, 0));
+        String answer = mvc.perform(login(credentials("banned", "right"))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("This account is blocked."))
+                .andReturn().getResponse().getContentAsString();
+        String pass = "Bearer " + answer.replaceAll(".*\"appealPass\":\"([^\"]+)\".*", "$1");
+        when(decisions.about("banned")).thenReturn(List.of(new DecisionView(3, "Your account is blocked", "Spam", null,
+                LocalDateTime.of(2026, 1, 2, 3, 4), null, false, null, null, false)));
+
+        mvc.perform(get("/api/decisions").header(HttpHeaders.AUTHORIZATION, pass)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Your account is blocked"))
+                .andExpect(jsonPath("$[0].madeAt").value("2026-01-02T03:04:00Z"));
+        mvc.perform(post("/api/decisions/3/appeal").header(HttpHeaders.AUTHORIZATION, pass)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Mistake\"}")).andExpect(status().isNoContent());
+        verify(decisions).appeal("banned", 3, "Mistake");
+
+        for (String closed : List.of("/api/auth/me", "/api/me/reports", "/api/me/moderation", "/api/me/profile")) {
+            mvc.perform(get(closed).header(HttpHeaders.AUTHORIZATION, pass)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(get("/api/decisions")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/decisions").header(HttpHeaders.AUTHORIZATION, "Bearer forged"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void decisionsAndReports_OfTheSignedInUser() throws Exception {
+        when(reports.anyOf("anna")).thenReturn(true);
+        when(reports.of("anna")).thenReturn(List.of(new ReportView(true, "bob", "Bob", "Text", "Spam", null,
+                LocalDateTime.of(2026, 1, 2, 3, 4), "Being considered", null)));
+        mvc.perform(signedIn(get("/api/me/moderation"))).andExpect(jsonPath("$.reports").value(true))
+                .andExpect(jsonPath("$.decisions").value(false));
+        mvc.perform(signedIn(get("/api/me/reports"))).andExpect(jsonPath("$[0].state").value("Being considered"));
+        mvc.perform(signedIn(get("/api/decisions"))).andExpect(status().isOk());
     }
 
     @Test

@@ -16,6 +16,7 @@ import com.socialpath.security.JwtTokenProvider;
 import com.socialpath.security.SecurityUser;
 import com.socialpath.service.CommentsService;
 import com.socialpath.service.CountryService;
+import com.socialpath.service.DecisionService;
 import com.socialpath.service.EmailVerificationService;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
@@ -29,6 +30,7 @@ import com.socialpath.service.SessionService;
 import com.socialpath.service.ThemeService;
 import com.socialpath.service.UserService;
 import com.socialpath.sms.DemoSmsGateway;
+import com.socialpath.web.DecisionReader;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +72,7 @@ abstract class ApiTestSupport {
     protected SearchService searchService;
     protected GroupService groupService;
     protected ReportService reports;
+    protected DecisionService decisions;
     protected PhoneVerificationService phoneVerification;
     protected EmailVerificationService emailVerification;
     protected HandleAvatarService avatars;
@@ -94,6 +97,7 @@ abstract class ApiTestSupport {
         searchService = mock(SearchService.class);
         groupService = mock(GroupService.class);
         reports = mock(ReportService.class);
+        decisions = mock(DecisionService.class);
         phoneVerification = mock(PhoneVerificationService.class);
         emailVerification = mock(EmailVerificationService.class);
         avatars = mock(HandleAvatarService.class);
@@ -128,6 +132,7 @@ abstract class ApiTestSupport {
         context.registerBean(MailInbox.class, () -> new MailInbox(null));
         context.registerBean(LocalValidatorFactoryBean.class);
         context.registerBean(ReportService.class, () -> reports);
+        context.registerBean(DecisionService.class, () -> decisions);
         context.registerBean(GroupService.class, () -> groupService);
         context.registerBean(SearchService.class, () -> searchService);
         context.registerBean(PasswordEncoder.class, () -> passwordEncoder);
@@ -135,6 +140,7 @@ abstract class ApiTestSupport {
         context.registerBean(AuthCookie.class, () -> new AuthCookie(tokens, "token"));
         new AnnotatedBeanDefinitionReader(context).register(WebConfig.class, SecurityConfig.class, JwtTokenFilter.class,
                 JwtAuthenticationEntryPoint.class, CredentialsCheck.class, RestExceptionHandler.class,
+                DecisionReader.class,
                 RegistrationService.class, ProfileService.class, ThemeService.class);
         new ClassPathBeanDefinitionScanner(context).scan("com.socialpath.web.rest.api");
         context.refresh();

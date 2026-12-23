@@ -30,7 +30,7 @@ public class RestExceptionHandler {
     }
 
     @ResponseStatus(HttpStatus.FORBIDDEN)
-    @ExceptionHandler({ForbiddenOperationException.class, UserBannedException.class})
+    @ExceptionHandler(ForbiddenOperationException.class)
     public ApiError handleForbidden(RuntimeException ex) {
         return new ApiError(ex.getMessage());
     }

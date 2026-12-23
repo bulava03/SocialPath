@@ -150,6 +150,8 @@ carries a fresh token in the `X-Auth-Token` header.
 | `PUT`, `DELETE /api/groups/{id}/admins/{login}` | Appoint and demote admins |
 | `GET /api/search?text=` | People and groups |
 | `POST /api/posts/{id}/reports`, `POST /api/users/{login}/reports` | Report with `{"reason", "comment"}` |
+| `GET /api/me/reports`, `GET /api/me/moderation` | Sent reports and their outcome; whether there is anything to see |
+| `GET /api/decisions`, `POST /api/decisions/{id}/appeal` | Administrators' decisions about the user; appeal with `{"text"}`. A blocked user opens them with the `appealPass` that comes instead of signing in |
 | `GET`, `POST /api/me/profile` | Personal information |
 | `POST /api/me/password` | Change the password |
 | `GET /api/me/contacts`, `POST /phone/code`, `/phone/confirm`, `/email/link` | Confirm the phone and email |
@@ -165,7 +167,7 @@ Requests with files are `multipart/form-data`, the others JSON. Errors are
 `desktop/` is a separate Maven project: a JavaFX program that works through
 the REST API and does what the site does: feeds with nested replies, photos
 and videos, friends, groups, search, themes, the profile and security
-settings.
+settings, reports and appeals.
 
 The server's address is built into the program: `http://localhost:8080`
 unless `-Dsocialpath.server=https://...` is given to Maven. The
@@ -338,7 +340,7 @@ The administrators' part:
   of the browser tests against the same server, in the program's real
   windows: sign-up and saved session, feed with photos, videos and replies,
   friends, groups and roles, profile and avatar, phone and email
-  confirmation, search, sessions and themes. Its own parts have unit tests
+  confirmation, search, sessions, themes, reports and appeals. Its own parts have unit tests
   as well.
 
 GitHub Actions runs everything on each push to `main` and on pull requests:

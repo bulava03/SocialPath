@@ -59,8 +59,16 @@ public class AuthCookie {
      * @return the header value
      */
     public String issueForAppeals(String login) {
-        return build(APPEALS, jwtTokenProvider.createToken(login, APPEALS_ONLY, Instant.now().plus(APPEALS_TIME)),
-                APPEALS_TIME, "/decisions");
+        return build(APPEALS, appealPass(login), APPEALS_TIME, "/decisions");
+    }
+
+    /**
+     * The same pass for a client without cookies.
+     * @param login the user, whose password has been checked
+     * @return the pass, which opens the decisions about the user and nothing else
+     */
+    public String appealPass(String login) {
+        return jwtTokenProvider.createToken(login, APPEALS_ONLY, Instant.now().plus(APPEALS_TIME));
     }
 
     /**
