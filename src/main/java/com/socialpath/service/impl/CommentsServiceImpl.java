@@ -14,6 +14,7 @@ import com.socialpath.media.PublicationMediaType;
 import com.socialpath.repository.AuthorView;
 import com.socialpath.repository.CommentsRepository;
 import com.socialpath.repository.ReplyCount;
+import com.socialpath.repository.SiteAdminRepository;
 import com.socialpath.repository.UserRepository;
 import com.socialpath.entity.Group;
 import com.socialpath.exception.ForbiddenOperationException;
@@ -56,6 +57,7 @@ public class CommentsServiceImpl implements CommentsService {
     private final VideoService videoService;
     private final FeedProperties feed;
     private final GroupService groupService;
+    private final SiteAdminRepository siteAdmins;
 
     @Override
     public Long publishOnUserPage(String author, NewPublication request) throws IOException {
@@ -107,8 +109,9 @@ public class CommentsServiceImpl implements CommentsService {
             throw new ForbiddenOperationException("Not a user page publication");
         }
         // The root's author owns the page: they may delete anything in their
-        // threads, everyone else only their own posts and comments.
-        if (!isAuthor(target, login) && !isAuthor(root, login)) {
+        // threads, everyone else only their own posts and comments, and the
+        // site's administrators everything.
+        if (!isAuthor(target, login) && !isAuthor(root, login) && !isSiteAdmin(login)) {
             throw new ForbiddenOperationException("Not allowed to delete this comment");
         }
         deleteThread(target.getId());
@@ -120,11 +123,18 @@ public class CommentsServiceImpl implements CommentsService {
         Group group = groupService.getGroup(groupId);
         Publication target = requirePublication(id);
         requireInGroup(target, group);
-        // In groups, deletion is allowed for the author, the owner and admins.
-        if (!isAuthor(target, login) && !group.isModerator(login)) {
+        // In groups, deletion is allowed for the author, the group's owner and
+        // admins, and the site's administrators.
+        if (!isAuthor(target, login) && !group.isModerator(login) && !isSiteAdmin(login)) {
             throw new ForbiddenOperationException("Not allowed to delete this comment");
         }
         deleteThread(target.getId());
+    }
+
+    @Override
+    @Transactional
+    public void deleteReported(Long id) {
+        deleteThread(requirePublication(id).getId());
     }
 
     @Override
@@ -156,6 +166,10 @@ public class CommentsServiceImpl implements CommentsService {
         if (!group.isMember(login)) {
             throw new ForbiddenOperationException("Only group members can publish here");
         }
+    }
+
+    private boolean isSiteAdmin(String login) {
+        return siteAdmins.existsByLoginAndActiveTrue(login);
     }
 
     private static boolean isAuthor(Publication publication, String login) {

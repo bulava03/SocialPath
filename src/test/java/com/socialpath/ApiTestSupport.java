@@ -20,6 +20,7 @@ import com.socialpath.service.EmailVerificationService;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
 import com.socialpath.service.HandleAvatarService;
+import com.socialpath.service.ModerationService;
 import com.socialpath.service.PhoneVerificationService;
 import com.socialpath.service.ProfileService;
 import com.socialpath.service.RegistrationService;
@@ -68,6 +69,7 @@ abstract class ApiTestSupport {
     protected CommentsService commentsService;
     protected SearchService searchService;
     protected GroupService groupService;
+    protected ModerationService moderation;
     protected PhoneVerificationService phoneVerification;
     protected EmailVerificationService emailVerification;
     protected HandleAvatarService avatars;
@@ -91,6 +93,7 @@ abstract class ApiTestSupport {
         commentsService = mock(CommentsService.class);
         searchService = mock(SearchService.class);
         groupService = mock(GroupService.class);
+        moderation = mock(ModerationService.class);
         phoneVerification = mock(PhoneVerificationService.class);
         emailVerification = mock(EmailVerificationService.class);
         avatars = mock(HandleAvatarService.class);
@@ -106,7 +109,7 @@ abstract class ApiTestSupport {
         LocalDateTime now = LocalDateTime.now();
         session = new UserSession("anna", "127.0.0.1", null, null, now, now.plusDays(7));
         when(passwordEncoder.matches("right", "hash")).thenReturn(true);
-        when(users.loadUserByUsername("anna")).thenReturn(SecurityUser.fromUser(anna));
+        when(users.loadUserByUsername("anna")).thenReturn(SecurityUser.fromUser(anna, false));
         when(sessionService.open("anna", "127.0.0.1", "SocialPathDesktop/1.0")).thenReturn(session);
         when(sessionService.findActive(session.getId(), "anna")).thenReturn(Optional.of(session));
 
@@ -124,6 +127,7 @@ abstract class ApiTestSupport {
         context.registerBean(DemoSmsGateway.class, () -> new DemoSmsGateway(true));
         context.registerBean(MailInbox.class, () -> new MailInbox(null));
         context.registerBean(LocalValidatorFactoryBean.class);
+        context.registerBean(ModerationService.class, () -> moderation);
         context.registerBean(GroupService.class, () -> groupService);
         context.registerBean(SearchService.class, () -> searchService);
         context.registerBean(PasswordEncoder.class, () -> passwordEncoder);

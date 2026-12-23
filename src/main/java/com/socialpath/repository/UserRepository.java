@@ -101,6 +101,16 @@ public interface UserRepository extends JpaRepository<User, String> {
     void updateImageId(@Param("login") String login, @Param("imageId") String imageId);
 
     /**
+     * Blocks a user or lifts the block.
+     * @param login the user
+     * @param ban when the block ends, or null for none
+     */
+    @Transactional
+    @Modifying
+    @Query("update User u set u.ban = :ban where u.login = :login")
+    void updateBan(@Param("login") String login, @Param("ban") LocalDateTime ban);
+
+    /**
      * Case-insensitive substring search across the profile fields, the SQL
      * counterpart of the previous multi-field regex query. A single LIKE-based
      * query keeps it index-unfriendly but simple; a FULLTEXT index would be

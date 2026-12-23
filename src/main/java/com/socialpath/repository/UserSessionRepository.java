@@ -40,6 +40,15 @@ public interface UserSessionRepository extends JpaRepository<UserSession, String
     int deleteOthers(@Param("login") String login, @Param("keepId") String keepId);
 
     /**
+     * Ends every session of the user.
+     * @param login whose sessions
+     */
+    @Modifying
+    @Transactional
+    @Query("delete from UserSession s where s.userLogin = :login")
+    void deleteByUserLogin(@Param("login") String login);
+
+    /**
      * Deletes the sessions past their expiry.
      * @param now the current time
      * @return how many rows were deleted

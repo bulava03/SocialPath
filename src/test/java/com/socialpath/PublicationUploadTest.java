@@ -5,6 +5,7 @@ import com.socialpath.dto.request.NewComment;
 import com.socialpath.entity.Publication;
 import com.socialpath.media.PublicationMediaRules;
 import com.socialpath.repository.CommentsRepository;
+import com.socialpath.repository.SiteAdminRepository;
 import com.socialpath.repository.UserRepository;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
@@ -43,7 +44,8 @@ class PublicationUploadTest {
         commentsRepository = mock(CommentsRepository.class);
         fileStorageService = mock(FileStorageService.class);
         service = new CommentsServiceImpl(mock(UserRepository.class), commentsRepository, fileStorageService,
-                mock(VideoService.class), new FeedProperties(20, 10, 1), mock(GroupService.class));
+                mock(VideoService.class), new FeedProperties(20, 10, 1), mock(GroupService.class),
+                mock(SiteAdminRepository.class));
         // The post the test comments answer.
         Publication post = new Publication();
         post.setId(1L);

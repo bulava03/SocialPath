@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect } from "@playwright/test";
 
 export const PASSWORD = "password123";
@@ -209,4 +210,22 @@ export async function scrollUntil(page, count) {
         await scrollToEnd(page);
         return posts(page).count();
     }, { timeout: 15_000 }).toBe(count);
+}
+
+/**
+ * Changes the list of the site's administrators as the superadmin's program
+ * does: right in the database, as the site itself has no way to do it.
+ */
+function changeAdmins(sql) {
+    execFileSync("docker", ["exec", "socialpath-e2e-mysql-1", "mysql", "-uroot", "-proot", "socialpath", "-e", sql],
+        { stdio: ["ignore", "ignore", "pipe"] });
+}
+
+export function appointAdmin(login) {
+    changeAdmins(`INSERT INTO site_admins (login, appointed_at) VALUES ('${login}', UTC_TIMESTAMP(6))
+        ON DUPLICATE KEY UPDATE appointed_at = UTC_TIMESTAMP(6)`);
+}
+
+export function removeAdmin(login) {
+    changeAdmins(`UPDATE site_admins SET removed_at = UTC_TIMESTAMP(6) WHERE login = '${login}'`);
 }

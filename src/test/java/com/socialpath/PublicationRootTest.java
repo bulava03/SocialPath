@@ -4,6 +4,7 @@ import com.socialpath.config.FeedProperties;
 import com.socialpath.dto.request.NewComment;
 import com.socialpath.entity.Publication;
 import com.socialpath.repository.CommentsRepository;
+import com.socialpath.repository.SiteAdminRepository;
 import com.socialpath.repository.UserRepository;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
@@ -41,7 +42,8 @@ class PublicationRootTest {
                 commentsRepository,
                 mock(FileStorageService.class),
                 mock(VideoService.class), new FeedProperties(20, 10, 1),
-                mock(GroupService.class));
+                mock(GroupService.class),
+                mock(SiteAdminRepository.class));
     }
 
     private Publication publication(Long id, String author, Long parentId, Long rootId) {

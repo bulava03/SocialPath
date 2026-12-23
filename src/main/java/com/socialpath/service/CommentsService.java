@@ -59,8 +59,9 @@ public interface CommentsService {
 
     /**
      * Deletes a post or comment on a user page with all of its replies. The
-     * page owner may delete anything in their threads, everyone else only
-     * their own posts and comments.
+     * page owner may delete anything in their threads, the site's
+     * administrators anything at all, everyone else only their own posts
+     * and comments.
      * @param login the signed-in user
      * @param id the post or comment
      */
@@ -68,12 +69,20 @@ public interface CommentsService {
 
     /**
      * Deletes a post or comment in a group with all of its replies. Allowed
-     * for its author and for the group's owner and admins.
+     * for its author, the group's owner and admins, and the site's
+     * administrators.
      * @param login the signed-in user
      * @param groupId the group named in the request
      * @param id the post or comment
      */
     void deleteFromGroup(String login, String groupId, Long id);
+
+    /**
+     * Deletes a reported post or comment with all of its replies, wherever
+     * it is. Whether it may be deleted is for {@link ModerationService} to check.
+     * @param id the post or comment
+     */
+    void deleteReported(Long id);
 
     /**
      * Where a post or comment lives, read from the post at the top of its

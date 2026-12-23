@@ -8,6 +8,7 @@ import com.socialpath.entity.Publication;
 import com.socialpath.repository.AuthorView;
 import com.socialpath.repository.CommentsRepository;
 import com.socialpath.repository.ReplyCount;
+import com.socialpath.repository.SiteAdminRepository;
 import com.socialpath.repository.UserRepository;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
@@ -64,7 +65,8 @@ class FeedAssemblyTest {
 
     private CommentsServiceImpl service(int preloadDepth) {
         return new CommentsServiceImpl(userRepository, commentsRepository, mock(FileStorageService.class),
-                mock(VideoService.class), new FeedProperties(PAGE_SIZE, REPLIES_PAGE_SIZE, preloadDepth), mock(GroupService.class));
+                mock(VideoService.class), new FeedProperties(PAGE_SIZE, REPLIES_PAGE_SIZE, preloadDepth), mock(GroupService.class),
+                mock(SiteAdminRepository.class));
     }
 
     private Publication publication(Long id, Long parentId, String author, String text) {

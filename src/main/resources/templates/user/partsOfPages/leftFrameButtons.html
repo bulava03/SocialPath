@@ -29,4 +29,24 @@
             <button id="submitRemove" class="leftFrameButton" onclick="removeFromFriends()">Remove from friends</button>
         </div>
     </div>
+
+    <button type="button" class="btn btn-ghost report-user" th:if="${user.Login != author.Login}"
+            th:data-report="@{/reports/user/{login}(login=${user.login})}">Report user</button>
+
+    <div class="admin-panel" th:if="${user.Login != author.Login and @viewer.admin}">
+        <p class="admin-panel-title" th:if="${user.blocked}"
+           th:text="${user.blockedForever} ? 'Blocked' : 'Blocked until ' + ${#temporals.format(user.ban, 'dd.MM.yyyy HH:mm')}"></p>
+        <form class="block-form" method="post" th:if="${user.blocked}"
+              th:action="@{/admin/users/{login}/unblock(login=${user.login})}">
+            <button class="btn btn-soft" type="submit">Unblock</button>
+        </form>
+        <form class="block-form" method="post" th:unless="${user.blocked}"
+              th:action="@{/admin/users/{login}/block(login=${user.login})}">
+            <select name="period" aria-label="Block for">
+                <option th:each="period : ${T(com.socialpath.entity.BlockPeriod).values()}"
+                        th:value="${period.name()}" th:text="${period.label}"></option>
+            </select>
+            <button class="btn btn-danger" type="submit">Block</button>
+        </form>
+    </div>
 </html>

@@ -67,6 +67,12 @@ public interface SessionService {
      */
     void endOthers(String login, String keepId);
 
+    /**
+     * Ends every session of the user.
+     * @param login whose sessions
+     */
+    void endAll(String login);
+
     /** Deletes sessions past their expiry. */
     void removeExpired();
 }

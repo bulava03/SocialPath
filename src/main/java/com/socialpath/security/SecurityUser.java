@@ -17,6 +17,8 @@ import java.util.List;
 @Data
 public class SecurityUser implements UserDetails {
 
+    private static final String ADMIN = "ROLE_ADMIN";
+
     private final String username;
     private final String password;
     private final List<SimpleGrantedAuthority> authorities;
@@ -66,9 +68,20 @@ public class SecurityUser implements UserDetails {
         return isActive;
     }
 
-    public static UserDetails fromUser(User user) {
-        boolean isActive = user.getBan() == null
-                || !user.getBan().isAfter(java.time.LocalDateTime.now());
-        return new SecurityUser(user, List.of(new SimpleGrantedAuthority("ROLE_USER")), isActive);
+    /**
+     * The principal for an account.
+     * @param user the account
+     * @param admin whether they are an administrator of the site
+     * @return the principal, disabled while the account is blocked
+     */
+    public static UserDetails fromUser(User user, boolean admin) {
+        List<SimpleGrantedAuthority> roles = admin
+                ? List.of(new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority(ADMIN))
+                : List.of(new SimpleGrantedAuthority("ROLE_USER"));
+        return new SecurityUser(user, roles, !user.isBlocked());
+    }
+
+    public boolean isAdmin() {
+        return authorities.contains(new SimpleGrantedAuthority(ADMIN));
     }
 }

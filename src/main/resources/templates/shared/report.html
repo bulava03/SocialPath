@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- The form behind every "Report" button of a page (report.js). -->
+<dialog th:fragment="dialog" id="report-dialog" class="report-dialog" aria-labelledby="report-title">
+    <form id="report-form" class="report-form" method="dialog">
+        <h2 id="report-title">Report</h2>
+        <p class="report-hint">An administrator will look at it. Nobody else will know that you reported it.</p>
+        <label for="report-reason">Reason</label>
+        <select id="report-reason" name="reason">
+            <option th:each="reason : ${T(com.socialpath.entity.Report.Reason).values()}"
+                    th:value="${reason.name()}" th:text="${reason.label}"></option>
+        </select>
+        <label for="report-comment">Comment</label>
+        <textarea id="report-comment" name="comment" maxlength="500" rows="3"
+                  placeholder="What is wrong? Optional."></textarea>
+        <p id="report-error" class="report-error" role="alert"></p>
+        <div class="report-actions">
+            <button type="button" class="btn btn-ghost" id="report-cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary">Send report</button>
+        </div>
+    </form>
+</dialog>
+</html>

@@ -96,6 +96,11 @@ public class SessionServiceImpl implements SessionService {
     }
 
     @Override
+    public void endAll(String login) {
+        sessionRepository.deleteByUserLogin(login);
+    }
+
+    @Override
     @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT1M")
     public void removeExpired() {
         sessionRepository.deleteExpired(LocalDateTime.now());

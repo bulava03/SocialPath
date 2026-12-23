@@ -69,6 +69,7 @@ public class SecurityConfig {
                                 "/pictures/**",
                                 "/script/**",
                                 "/style/**").permitAll()
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))

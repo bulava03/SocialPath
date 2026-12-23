@@ -3,6 +3,7 @@ package com.socialpath;
 import com.socialpath.config.FeedProperties;
 import com.socialpath.entity.Publication;
 import com.socialpath.repository.CommentsRepository;
+import com.socialpath.repository.SiteAdminRepository;
 import com.socialpath.repository.UserRepository;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
@@ -43,7 +44,8 @@ class CommentsDeletionCascadeTest {
                 mock(UserRepository.class),
                 commentsRepository,
                 fileStorageService,
-                mock(VideoService.class), new FeedProperties(20, 10, 1), mock(GroupService.class));
+                mock(VideoService.class), new FeedProperties(20, 10, 1), mock(GroupService.class),
+                mock(SiteAdminRepository.class));
         // Alex deletes his own post: the permission check lets it through.
         Publication post = new Publication();
         post.setId(1L);

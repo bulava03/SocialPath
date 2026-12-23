@@ -69,7 +69,7 @@ public class AuthController {
             PhoneCode code = phoneVerification.requestCode(user);
             return "redirect:/registration/confirm?id=" + code.getId();
         }
-        return signIn.complete(user.getLogin(), httpRequest, response);
+        return signIn.complete(user, httpRequest, response);
     }
 
     /**

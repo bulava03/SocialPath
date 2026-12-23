@@ -136,8 +136,12 @@ public class User {
     private String education;
     private String workplace;
 
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    @Column(name = "ban")
+    /**
+     * Until when an administrator has blocked the account; null or past for
+     * everyone else. Written only by {@code UserRepository.updateBan}: a
+     * profile saved from an entity read before the block must not undo it.
+     */
+    @Column(name = "ban", updatable = false)
     private LocalDateTime ban;
 
     /**
@@ -155,6 +159,22 @@ public class User {
     @CollectionTable(name = "friend_invites", joinColumns = @JoinColumn(name = "user_login"))
     @Column(name = "inviter_login", length = 20, nullable = false)
     private List<String> friendInvites = new ArrayList<>();
+
+    /**
+     * Whether an administrator has blocked the account.
+     * @return true until the block ends
+     */
+    public boolean isBlocked() {
+        return ban != null && ban.isAfter(LocalDateTime.now());
+    }
+
+    /**
+     * Whether the block has no end.
+     * @return true when only an administrator can lift it
+     */
+    public boolean isBlockedForever() {
+        return isBlocked() && !ban.isBefore(BlockPeriod.NEVER);
+    }
 
     /**
      * Whether someone may see this user's phone number. An unconfirmed

@@ -1,8 +1,10 @@
 package com.socialpath;
 
 import com.socialpath.entity.PhoneCode;
+import com.socialpath.entity.BlockPeriod;
 import com.socialpath.entity.User;
 import com.socialpath.entity.UserSession;
+import com.socialpath.exception.UserBannedException;
 import com.socialpath.security.AuthCookie;
 import com.socialpath.security.CredentialsCheck;
 import com.socialpath.security.JwtTokenProvider;
@@ -24,6 +26,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -75,6 +78,24 @@ class AuthControllerTest {
         LocalDateTime now = LocalDateTime.now();
         when(sessionService.open("anna", "203.0.113.7", "Mozilla/5.0 Firefox/130.0"))
                 .thenReturn(new UserSession("anna", "203.0.113.7", null, null, now, now.plusHours(1)));
+    }
+
+    @Test
+    void login_ToABlockedAccount_TellsUntilWhen() {
+        User bob = new User();
+        bob.setLogin("bob");
+        bob.setPassword("hash");
+        when(userService.findByLogin("bob")).thenReturn(bob);
+        bob.setBan(LocalDateTime.of(2999, 1, 5, 10, 30));
+        UserBannedException refused = assertThrows(UserBannedException.class,
+                () -> controller.login("bob", "right", new ExtendedModelMap(), request, response));
+        assertEquals("This account is blocked until 5 January 2999, 10:30.", refused.getMessage());
+
+        bob.setBan(BlockPeriod.FOREVER.from(LocalDateTime.now()));
+        refused = assertThrows(UserBannedException.class,
+                () -> controller.login("bob", "right", new ExtendedModelMap(), request, response));
+        assertEquals("This account is blocked.", refused.getMessage());
+        verify(sessionService, never()).open(any(), any(), any());
     }
 
     @Test

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialPath</title>
+    <link rel="stylesheet" href="/style/layout.css">
+    <link rel="stylesheet" href="/style/userIconStyle.css">
+    <link rel="stylesheet" href="/style/gradientPage.css">
+    <link rel="stylesheet" href="/style/lists.css">
+    <link rel="stylesheet" href="/style/commentsStyle.css">
+    <link rel="stylesheet" href="/style/moderation.css">
+    <th:block th:replace="~{shared/head :: common}"></th:block>
+</head>
+<body>
+<div th:insert="~{shared/layout2 :: #layoutHeader}"></div>
+
+<main class="list-page">
+    <div th:replace="~{shared/cards :: header('Review tasks', @{/user/authorisation}, ${total})}"></div>
+
+    <div class="task-list">
+        <article class="task" th:each="task : ${tasks}" th:id="'task-' + ${task.id}">
+            <div class="task-head">
+                <img class="task-avatar" alt=""
+                     th:src="${#strings.isEmpty(task.user.imageId)} ? '/pictures/photo.png' : '/images/' + ${task.user.imageId} + '?size=thumb'">
+                <div>
+                    <a class="task-user" th:href="@{/user/anotherUserPage(anotherUserLogin=${task.user.login})}"
+                       th:text="${task.user.firstName + ' ' + (task.user.lastName ?: '')}"></a>
+                    <p class="task-meta">
+                        <th:block th:if="${task.publication == null}">The user is reported</th:block>
+                        <th:block th:if="${task.publication != null}">
+                            <th:block th:text="'Written on ' + ${#temporals.format(task.publication.createdAt, 'dd.MM.yyyy HH:mm')}"></th:block>
+                            <a th:if="${task.place.inGroup()}"
+                               th:href="@{/searchResult/getGroupPage(groupId=${task.place.groupId})}">in a group</a>
+                            <a th:unless="${task.place.inGroup()}"
+                               th:href="@{/user/anotherUserPage(anotherUserLogin=${task.place.pageOwner})}">on a user's page</a>
+                        </th:block>
+                    </p>
+                </div>
+            </div>
+
+            <div class="task-post" th:if="${task.publication != null}">
+                <div class="commentText" th:text="${task.publication.text}"></div>
+                <div class="commentMedia" th:insert="~{renderComment/media :: media(comment=${task.publication})}"></div>
+            </div>
+
+            <ul class="task-reports">
+                <li th:each="report : ${task.reports}">
+                    <strong th:text="${report.reason}"></strong>
+                    <span class="task-meta" th:text="${#temporals.format(report.createdAt, 'dd.MM.yyyy HH:mm')}"></span>
+                    <p th:if="${report.comment != null}" th:text="${report.comment}"></p>
+                </li>
+            </ul>
+
+            <div class="task-actions">
+                <form method="post" th:action="@{/admin/tasks/{id}(id=${task.id})}">
+                    <input type="hidden" name="decision" value="DISMISS">
+                    <button class="btn btn-soft" type="submit">Dismiss</button>
+                </form>
+                <form method="post" th:if="${task.publication != null}" th:action="@{/admin/tasks/{id}(id=${task.id})}">
+                    <input type="hidden" name="decision" value="DELETE">
+                    <button class="btn btn-danger" type="submit">Delete post</button>
+                </form>
+                <form class="block-form" method="post" th:action="@{/admin/tasks/{id}(id=${task.id})}">
+                    <input type="hidden" name="decision" value="BLOCK">
+                    <select name="period" aria-label="Block for">
+                        <option th:each="period : ${periods}" th:value="${period.name()}" th:text="${period.label}"></option>
+                    </select>
+                    <button class="btn btn-danger" type="submit"
+                            th:text="${task.publication != null} ? 'Delete and block' : 'Block user'"></button>
+                </form>
+            </div>
+        </article>
+    </div>
+    <p class="list-empty" th:if="${#lists.isEmpty(tasks)}">Nothing to review.</p>
+    <p class="list-empty" th:if="${total > #lists.size(tasks)}"
+       th:text="'The next ones appear as you go: ' + ${total - #lists.size(tasks)} + ' more.'"></p>
+</main>
+
+<footer id="layoutFooter">
+    <p>&copy; <span th:text="${#dates.year(#dates.createNow())}"></span> - SocialPath</p>
+</footer>
+</body>
+</html>

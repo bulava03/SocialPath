@@ -7,6 +7,7 @@ import com.socialpath.entity.Group;
 import com.socialpath.entity.Publication;
 import com.socialpath.exception.ForbiddenOperationException;
 import com.socialpath.repository.CommentsRepository;
+import com.socialpath.repository.SiteAdminRepository;
 import com.socialpath.repository.UserRepository;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
@@ -48,15 +49,17 @@ class CommentsPermissionTest {
     private final Long groupPostId = 20L;
     private final Long otherGroupPostId = 30L;
 
+    private SiteAdminRepository siteAdmins;
     private final Map<Long, Publication> stored = new HashMap<>();
 
     @BeforeEach
     void setUp() {
         commentsRepository = mock(CommentsRepository.class);
         GroupService groupService = mock(GroupService.class);
+        siteAdmins = mock(SiteAdminRepository.class);
         service = new CommentsServiceImpl(mock(UserRepository.class), commentsRepository,
                 mock(FileStorageService.class), mock(VideoService.class), new FeedProperties(20, 10, 1),
-                groupService);
+                groupService, siteAdmins);
 
         store(publication(postId, "alex", null, null));
         store(publication(commentId, "sam", postId, null));
@@ -244,6 +247,21 @@ class CommentsPermissionTest {
         verify(commentsRepository).save(argThat(saved ->
                 "mallory".equals(saved.getAuthorId()) && commentId.equals(saved.getParentId())
                         && postId.equals(saved.getRootId())));
+    }
+
+    // ---------- the site's administrators ----------
+
+    @Test
+    void aSiteAdmin_DeletesAnything_ButPublishesLikeOthers() {
+        when(siteAdmins.existsByLoginAndActiveTrue("ann")).thenReturn(true);
+
+        service.deleteFromUserPage("ann", postId);
+        service.deleteFromGroup("ann", groupId.toString(), groupPostId);
+
+        verify(commentsRepository).deleteThread(postId);
+        verify(commentsRepository).deleteThread(groupPostId);
+        assertThrows(ForbiddenOperationException.class,
+                () -> service.commentInGroup("ann", groupComment(groupPostId)));
     }
 
     // ---------- where a thread lives ----------
