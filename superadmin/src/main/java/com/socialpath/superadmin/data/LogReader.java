@@ -29,7 +29,7 @@ public class LogReader {
             Map.entry("DELETE_POST", "Deleted a post"), Map.entry("BLOCK", "Blocked"),
             Map.entry("UNBLOCK", "Unblocked"), Map.entry("RESTORE_POST", "Restored a post"), Map.entry("UPHOLD", "Rejected an appeal"),
             Map.entry("OVERTURN", "Accepted an appeal"), Map.entry("ASSIGN", "Given"),
-            Map.entry("REASSIGN", "Passed on"), Map.entry("RETURN", "Taken back"));
+            Map.entry("REASSIGN", "Passed on"), Map.entry("RETURN", "Taken back"), Map.entry("CLOSE", "Closed"));
 
     private final MongoClientSettings settings;
 
@@ -81,7 +81,7 @@ public class LogReader {
         }
         // Only what the event has: each kind has details of its own.
         return Stream.of(part("by ", stored.get("actor")), part("about ", user), part("task ", stored.get("task")),
-                part("appeal ", stored.get("appeal")), part("decided by ", stored.get("decidedBy")),
+                part("appeal ", stored.get("appeal")), part("decision ", stored.get("decision")), part("decided by ", stored.get("decidedBy")),
                 part("from ", stored.get("from")), part("to ", stored.get("to")), part("for ", stored.get("period")),
                 part("reason ", stored.get("reason")), part("", quoted(stored.getString("text"))),
                 part("", quoted(stored.getString("conclusion"))))

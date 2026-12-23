@@ -20,7 +20,7 @@ public class SiteData {
     /** A comment has no group of its own: it is where the post of its thread is. */
     private static final String POSTS = """
             SELECT p.id, p.author_login, p.text, p.created_at, g.name AS group_name, root.author_login AS page_of,
-                p.parent_id IS NOT NULL AS comment
+                p.parent_id
             FROM publications p
             JOIN publications root ON root.id = COALESCE(p.root_id, p.id)
             LEFT JOIN social_groups g ON g.id = root.group_id
@@ -52,9 +52,10 @@ public class SiteData {
     private Post read(ResultSet row) throws SQLException {
         String place = row.getString("group_name") != null ? "in the group " + row.getString("group_name")
                 : "on the page of " + row.getString("page_of");
-        return new Post(row.getLong("id"), row.getString("author_login"), row.getString("text"),
+        return new Post(row.getLong("id"), row.getString("author_login"),
+                row.getObject("parent_id", Long.class), row.getString("text"),
                 row.getObject("created_at", LocalDateTime.class),
-                (row.getBoolean("comment") ? "Comment " : "Post ") + place, media(row.getLong("id")));
+                (row.getObject("parent_id") != null ? "Comment " : "Post ") + place, media(row.getLong("id")));
     }
 
     private List<Media> media(long postId) {

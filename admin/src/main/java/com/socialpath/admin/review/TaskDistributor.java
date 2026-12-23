@@ -40,7 +40,13 @@ public class TaskDistributor {
                 continue;
             }
         }
-        tasks.closeGone();
+        tasks.closeReportsOfGonePosts();
+        for (Long id : tasks.gone()) {
+            transaction.executeWithoutResult(status -> tasks.lockOpen(id).ifPresent(task -> {
+                tasks.close(id, "GONE", "POST_GONE");
+                log.closed("task", id, task.userLogin(), "POST_GONE");
+            }));
+        }
         for (Long id : tasks.misplaced()) {
             transaction.executeWithoutResult(status -> give(id));
         }

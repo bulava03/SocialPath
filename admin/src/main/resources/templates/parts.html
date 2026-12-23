@@ -32,6 +32,7 @@
     <p><strong th:text="${!decision.block ? 'Post deleted' : (decision.blockedUntil == null ? 'Blocked forever'
             : 'Blocked until ' + #temporals.format(decision.blockedUntil, 'dd.MM.yyyy HH:mm') + ' UTC')}"></strong>
         <span class="tag" th:if="${decision.mistaken}">mistaken</span>
+        <span class="tag" th:if="${decision.moot}">closed: what it answered is gone</span>
         <span class="tag" th:if="${decision.liftedAt != null}"
               th:text="${(decision.block ? 'lifted' : 'restored') + ' on ' + #temporals.format(decision.liftedAt, 'dd.MM.yyyy')}"></span>
         <span class="tag" th:if="${decision.over and decision.liftedAt == null}">over</span></p>

@@ -19,11 +19,12 @@ import java.util.List;
  * @param conclusion the answer to that appeal, or null
  * @param over whether a block has run out by itself
  * @param restorableUntil until when the deleted post is kept, or null when it is not (any more)
+ * @param moot whether the deleted comment has lost its place for good, and the decision its subject
  * @param media the files of the deleted post, while it is kept
  */
 public record DecisionView(long id, String kind, String admin, Long taskId, Reason reason, String postText,
                            LocalDateTime madeAt, LocalDateTime blockedUntil, LocalDateTime liftedAt, boolean mistaken,
-                           String appeal, String conclusion, boolean over, LocalDateTime restorableUntil,
+                           String appeal, String conclusion, boolean over, LocalDateTime restorableUntil, boolean moot,
                            List<Post.Media> media) {
 
     public boolean isBlock() {

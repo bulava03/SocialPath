@@ -1,6 +1,7 @@
 package com.socialpath;
 
 import com.socialpath.dto.request.ReportForm;
+import com.socialpath.dto.response.ReportView;
 import com.socialpath.entity.ReportReason;
 import com.socialpath.exception.ResourceNotFoundException;
 import com.socialpath.repository.UserRepository;
@@ -11,9 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,6 +61,26 @@ class ReportServiceTest extends MySqlRepositoryTest {
         assertEquals("Look at this", report.get("comment"));
         reports.reportPublication("carol", post, SPAM);
         assertEquals(2, stored());
+    }
+
+    @Test
+    void theReporter_SeesWhatBecameOfTheReport() {
+        long post = post("alex");
+        reports.reportPublication("bob", post, SPAM);
+        reports.reportUser("bob", "carol", new ReportForm(ReportReason.ABUSE, "Rude"));
+        assertTrue(reports.anyOf("bob"));
+        assertFalse(reports.anyOf("alex"));
+
+        List<ReportView> sent = reports.of("bob");
+        assertEquals("Being considered", sent.get(1).state());
+        assertEquals("Text", sent.get(1).text());
+        assertEquals("Rude", sent.get(0).comment());
+        for (var state : Map.of("ACTION_TAKEN", "Measures have been taken", "DISMISSED", "No violation was found",
+                "POST_GONE", "Closed: it has already been deleted",
+                "PARENT_GONE", "Closed: the post or comment it was under has been deleted").entrySet()) {
+            jdbc.update("UPDATE reports SET outcome = ?", state.getKey());
+            assertEquals(state.getValue(), reports.of("bob").getFirst().state());
+        }
     }
 
     @Test

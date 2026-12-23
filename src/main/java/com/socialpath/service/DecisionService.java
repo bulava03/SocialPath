@@ -38,7 +38,7 @@ public class DecisionService {
     public List<DecisionView> about(String login) {
         // The answer is that of the user's own appeal, or of the one that overturned this decision along with its own.
         return jdbc.query("""
-                SELECT d.id, d.kind, d.reason, d.post_text, d.made_at, d.blocked_until, d.lifted_at, d.restorable_until,
+                SELECT d.id, d.kind, d.reason, d.post_text, d.made_at, d.blocked_until, d.lifted_at, d.restorable_until, d.moot_at,
                     a.text AS appeal,
                     d.overturned_by IS NOT NULL AS mistaken, COALESCE(a.conclusion, o.conclusion) AS conclusion
                 FROM decisions d
@@ -48,13 +48,14 @@ public class DecisionService {
                 """, (row, number) -> new DecisionView(row.getLong("id"), title(row),
                 ReportReason.valueOf(row.getString("reason")).getLabel(), row.getString("post_text"),
                 time(row, "made_at"), row.getString("appeal"), row.getBoolean("mistaken"),
-                row.getString("conclusion"), restorableUntil(row)), login);
+                row.getString("conclusion"), restorableUntil(row),
+                row.getString("moot_at") != null), login);
     }
 
     private static LocalDateTime restorableUntil(ResultSet row) throws SQLException {
         LocalDateTime until = time(row, "restorable_until");
         boolean possible = until != null && until.isAfter(LocalDateTime.now(ZoneOffset.UTC))
-                && row.getString("lifted_at") == null && !row.getBoolean("mistaken");
+                && row.getString("moot_at") == null && row.getString("lifted_at") == null && !row.getBoolean("mistaken");
         return possible ? until : null;
     }
 
@@ -103,6 +104,11 @@ public class DecisionService {
                 decision, login);
         if (own == null || own == 0) {
             throw new ResourceNotFoundException("Decision not found: " + decision);
+        }
+        Integer moot = jdbc.queryForObject("SELECT COUNT(*) FROM decisions WHERE id = ? AND moot_at IS NOT NULL",
+                Integer.class, decision);
+        if (moot != null && moot > 0) {
+            throw new IllegalArgumentException("What your comment was under has been deleted: there is nothing to appeal for.");
         }
         int added = jdbc.update("INSERT IGNORE INTO appeals (decision_id, text, created_at) VALUES (?, ?, ?)", decision,
                 words, LocalDateTime.now(ZoneOffset.UTC));

@@ -1,6 +1,7 @@
 package com.socialpath.service;
 
 import com.socialpath.dto.request.ReportForm;
+import com.socialpath.dto.response.ReportView;
 import com.socialpath.entity.Publication;
 import com.socialpath.entity.ReportReason;
 import com.socialpath.entity.User;
@@ -14,10 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
 /**
- * Takes users' reports about posts and other users. The site only writes
- * them down; who looks at them, and with what result, it does not know.
+ * Takes users' reports about posts and other users, and tells what became of
+ * them. The site only writes them down; who looks at them it does not know.
  */
 @Service
 @RequiredArgsConstructor
@@ -46,9 +48,10 @@ public class ReportService {
         String comment = commentOf(form);
         // The unique key also stops a second click made at the same moment.
         int added = jdbc.update("""
-                INSERT IGNORE INTO reports (kind, publication_id, user_login, reporter_login, reason, comment, created_at)
-                VALUES ('PUBLICATION', ?, ?, ?, ?, ?, ?)
-                """, publicationId, publication.getAuthorId(), reporter, form.reason().name(), comment, now());
+                INSERT IGNORE INTO reports (kind, publication_id, post_ref, parent_ref, user_login, reporter_login, reason,
+                    comment, created_at)
+                VALUES ('PUBLICATION', ?, ?, ?, ?, ?, ?, ?, ?)
+                """, publicationId, publicationId, publication.getParentId(), publication.getAuthorId(), reporter, form.reason().name(), comment, now());
         if (added == 0) {
             throw new IllegalArgumentException(REPEATED);
         }
@@ -79,6 +82,42 @@ public class ReportService {
         if (added == 0) {
             throw new IllegalArgumentException(REPEATED);
         }
+    }
+
+    /**
+     * The reports of a user.
+     * @param reporter the user
+     * @return the reports, newest first
+     */
+    public List<ReportView> of(String reporter) {
+        return jdbc.query("""
+                SELECT r.kind, r.reason, r.comment, r.created_at, r.outcome, r.closed_at, r.user_login,
+                    u.first_name, u.last_name, p.text
+                FROM reports r JOIN users u ON u.login = r.user_login LEFT JOIN publications p ON p.id = r.publication_id
+                WHERE r.reporter_login = ? ORDER BY r.id DESC
+                """, (row, number) -> new ReportView(row.getString("kind").equals("PUBLICATION"),
+                row.getString("user_login"),
+                row.getString("first_name") + (row.getString("last_name") == null ? "" : " " + row.getString("last_name")),
+                row.getString("text"), ReportReason.valueOf(row.getString("reason")).getLabel(), row.getString("comment"),
+                row.getObject("created_at", LocalDateTime.class), stateOf(row.getString("outcome")),
+                row.getObject("closed_at", LocalDateTime.class)), reporter);
+    }
+
+    private static String stateOf(String outcome) {
+        if (outcome == null) {
+            return "Being considered";
+        }
+        return switch (outcome) {
+            case "ACTION_TAKEN" -> "Measures have been taken";
+            case "DISMISSED" -> "No violation was found";
+            case "PARENT_GONE" -> "Closed: the post or comment it was under has been deleted";
+            default -> "Closed: it has already been deleted";
+        };
+    }
+
+    public boolean anyOf(String reporter) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM reports WHERE reporter_login = ?)",
+                Boolean.class, reporter));
     }
 
     private static void requireOther(String reporter, String reported) {

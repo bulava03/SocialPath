@@ -4,7 +4,8 @@
 <dialog th:fragment="dialog" id="report-dialog" class="report-dialog" aria-labelledby="report-title">
     <form id="report-form" class="report-form" method="dialog">
         <h2 id="report-title">Report</h2>
-        <p class="report-hint">An administrator will look at it. Nobody else will know that you reported it.</p>
+        <p class="report-hint">An administrator will look at it. Nobody else will know that you reported it.
+            You can follow it in the menu, under “My reports”.</p>
         <label for="report-reason">Reason</label>
         <select id="report-reason" name="reason">
             <option th:each="reason : ${T(com.socialpath.entity.ReportReason).values()}"

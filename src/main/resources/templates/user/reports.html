@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialPath</title>
+    <link rel="stylesheet" href="/style/layout.css">
+    <link rel="stylesheet" href="/style/gradientPage.css">
+    <link rel="stylesheet" href="/style/userIconStyle.css">
+    <link rel="stylesheet" href="/style/forms.css">
+    <link rel="stylesheet" href="/style/decisions.css">
+    <th:block th:replace="~{shared/head :: common}"></th:block>
+</head>
+<body>
+<div th:insert="~{shared/layout2 :: #layoutHeader}"></div>
+
+<main class="form-page">
+    <div class="form-card decisions">
+        <h1 class="form-title">My reports</h1>
+        <p class="form-subtitle">What has become of the reports you have sent.</p>
+
+        <article class="decision" th:each="report : ${reports}">
+            <h2><th:block th:text="${report.post ? 'A post of ' : 'About '}"></th:block><a
+                th:href="@{/user/anotherUserPage(anotherUserLogin=${report.login})}" th:text="${report.name}"></a></h2>
+            <p class="decision-meta" th:text="${report.reason + ' · ' + #temporals.format(report.createdAt, 'dd.MM.yyyy HH:mm') + ' UTC'}"></p>
+            <blockquote th:if="${!#strings.isEmpty(report.text)}" th:text="${report.text}"></blockquote>
+            <p class="decision-appeal" th:if="${report.comment != null}"><strong>Your comment:</strong> <span th:text="${report.comment}"></span></p>
+            <div class="decision-answer">
+                <strong th:text="${report.state}"></strong>
+                <p th:if="${report.closedAt != null}" th:text="${#temporals.format(report.closedAt, 'dd.MM.yyyy HH:mm')} + ' UTC'"></p>
+            </div>
+        </article>
+        <p class="form-subtitle" th:if="${#lists.isEmpty(reports)}">You have not reported anything.</p>
+    </div>
+</main>
+
+<footer id="layoutFooter">
+    <p>&copy; <span th:text="${#dates.year(#dates.createNow())}"></span> - SocialPath</p>
+</footer>
+</body>
+</html>

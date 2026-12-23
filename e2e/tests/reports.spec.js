@@ -30,6 +30,12 @@ test.describe("reports", () => {
         await page.getByRole("button", { name: "Send report" }).click();
         await expect(page.getByRole("button", { name: "Reported" })).toBeDisabled();
 
+        await page.locator("#usericon").click();
+        await page.getByRole("link", { name: "My reports" }).click();
+        await expect(page.locator(".decision")).toHaveCount(2);
+        await expect(page.locator(".decision").filter({ hasText: "Buy my watches" })).toContainText("Not again");
+        await expect(page.getByText("Being considered")).toHaveCount(2);
+
         await author.close();
         await close();
     });
