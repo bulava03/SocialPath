@@ -68,6 +68,9 @@ yourself. A theme chosen in one version is there in the other.
   can't play (MOV, AVI, MKV, …) are converted to MP4 by ffmpeg in a
   background queue.
 - **Search** — one search box for people and groups.
+- **Reports and appeals** — users report posts, comments and people. The
+  administrators' decisions about a user are listed with their reasons, and
+  each can be appealed against, also when a block is already over.
 
 ## Running it
 
@@ -82,10 +85,10 @@ docker compose up --build
 | App | http://localhost:8080 |
 | Demo phone (SMS codes) | http://localhost:8080/dev/sms |
 | Test inbox (letters) | http://localhost:8025 |
+| Admin server | http://localhost:8090 |
 
 Flyway creates the schema on first start. Without Docker, start MySQL 8 on
-`localhost:3306` and run `./mvnw spring-boot:run`. MongoDB, which keeps only
-the log, may be missing: the log then waits in MySQL.
+`localhost:3306` and run `./mvnw spring-boot:run`.
 
 Configuration comes from environment variables:
 
@@ -93,8 +96,7 @@ Configuration comes from environment variables:
 |---|---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `3306`, `socialpath` | MySQL connection |
 | `DB_USER`, `DB_PASSWORD` | `root`, `root` | MySQL credentials |
-| `MONGO_URI` | `localhost:27017` | MongoDB connection |
-| `DB_OWNER_PASSWORD`, `DB_SITE_PASSWORD`, `MONGO_OWNER_PASSWORD`, `MONGO_SITE_PASSWORD` | local-only values | Compose only: passwords of the databases' owners and of the site's accounts; set your own outside local use |
+| `DB_OWNER_PASSWORD`, `DB_SITE_PASSWORD`, `DB_ADMIN_PASSWORD`, `MONGO_OWNER_PASSWORD`, `MONGO_ADMIN_PASSWORD` | local-only values | Compose only: passwords of the databases' owners, the site and the admin server; set your own outside local use |
 | `SUPERADMIN_PASSWORD` | none | Compose only: password of the superadmin's program, at least 16 characters |
 | `MEDIA_DIR` | `./media` | Uploaded files (a Docker volume in compose) |
 | `JWT_SECRET` | dev-only value | Key for signing session tokens; set your own outside local use |
@@ -145,6 +147,7 @@ carries a fresh token in the `X-Auth-Token` header.
 | `GET /api/groups/{id}/members`, `DELETE /members/{login}` | Members |
 | `PUT`, `DELETE /api/groups/{id}/admins/{login}` | Appoint and demote admins |
 | `GET /api/search?text=` | People and groups |
+| `POST /api/posts/{id}/reports`, `POST /api/users/{login}/reports` | Report with `{"reason", "comment"}` |
 | `GET`, `POST /api/me/profile` | Personal information |
 | `POST /api/me/password` | Change the password |
 | `GET /api/me/contacts`, `POST /phone/code`, `/phone/confirm`, `/email/link` | Confirm the phone and email |
@@ -189,33 +192,52 @@ address in both comes from the `SOCIALPATH_SERVER` repository variable. The
 installers are not signed, so Windows and macOS warn about an unknown
 developer at the first start.
 
-## Superadmin program
+## Administration
 
-Administrators of the site are appointed and removed only with a separate
-desktop program (`superadmin/`, JavaFX). The site has no page, no API and no
-right in the database to do it.
+The site itself has no administrators: no such role, page or API. They work on
+a server of their own, and are appointed from a desktop program. The three meet
+only in the database, where each has an account with no more rights than it
+needs.
+
+| Part | Can | Cannot |
+|---|---|---|
+| **Site** | Add reports and appeals, show decisions | Learn who the administrators are, see their passwords, sessions or tasks |
+| **Admin server** (`admin/`, Spring Boot) | Read posts, delete them, block users, consider appeals | Appoint administrators, see users' passwords and contacts, change what users wrote |
+| **Superadmin's program** (`superadmin/`, JavaFX) | Appoint and remove administrators, read the log | See users' passwords, contacts and posts |
 
 ```bash
 SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
 ./mvnw -f superadmin/pom.xml javafx:run
 ```
 
-- It works on the databases directly, which are open only to the computer
-  they run on. For a server, open an SSH tunnel first:
-  `ssh -L 3307:127.0.0.1:3307 -L 27018:127.0.0.1:27018 <server>`.
-- Before the site starts, the `setup` service updates the schema and gives
-  each program an account of its own. The site can only read the list of
-  administrators and cannot change the schema; the superadmin's account sees
-  logins and names, but no password hashes or contacts, and is locked after
-  five wrong passwords.
-- Every action is logged. It is written to MySQL (`log_outbox`) in the same
-  transaction, and the site moves it to MongoDB, deleting a row only after
-  MongoDB has confirmed it. Neither program can change or delete what is in
-  the log.
+- **Signing in** — appointing somebody shows a one-time code. With it they
+  choose a password on the admin server, which has nothing to do with their
+  account on the site. Sessions end after 30 minutes without a click, and
+  at once when the administrator is removed.
+- **Tasks** — all reports of the same thing make one task, given to the
+  administrator with the fewest open ones, but never to somebody it is about
+  or who reported it. The tasks of a removed administrator go to the others.
+- **Decisions** — dismiss, delete the post, or block the user for a day, a
+  week, a month or forever.
+- **Appeals** — considered by another administrator than the one who
+  decided. They see the whole chain of decisions about the user and can
+  overturn several at once. Every answer has a written conclusion, which the
+  user reads. An appeal is considered to the end even if the block is over or
+  has been lifted.
+- **Log** — appointments, decisions and assignments are three collections in
+  MongoDB. An event is written to MySQL (`log_outbox`) in the transaction of
+  the action itself, and a row is deleted only after MongoDB has confirmed it.
+  No program can change the log. The superadmin also sees how many decisions
+  of each administrator were appealed against and found mistaken.
+- **Access** — the databases and the admin server are open only to the
+  computer they run on. For the superadmin's program, open an SSH tunnel:
+  `ssh -L 3307:127.0.0.1:3307 -L 27018:127.0.0.1:27018 <server>`. Put the
+  admin server behind a VPN, on a host name of its own. The accounts and the
+  schema are set up by the `setup` service before the others start.
 
 ## Database
 
-MySQL with 16 tables, and MongoDB for the log. The schema is versioned with Flyway migrations;
+MySQL with 23 tables, and MongoDB for the log. The schema is versioned with Flyway migrations;
 Hibernate never changes it (`ddl-auto=none`).
 
 - **`users`** — the login is the primary key: it never changes and is
@@ -247,11 +269,20 @@ Hibernate never changes it (`ddl-auto=none`).
 - **`user_sessions`** — one row per signed-in browser; the JWT carries its
   id. **`video_jobs`** — the queue of videos waiting for conversion.
   **`countries`** — ISO 3166 reference list.
-- **`site_admins`** — administrators of the site with the dates they were
-  last appointed and removed; a generated column tells who is active.
-  **`log_outbox`** — the log on its way to MongoDB, normally empty.
+- **`site_admins`** — administrators with the dates they were last appointed
+  and removed; a generated column tells who is active. How they sign in is in
+  `admin_accounts` and `admin_sessions`.
+- **`reports`**, **`review_tasks`** — the site only adds reports, the admin
+  server makes tasks of them. Unique keys on generated columns allow one open
+  task per post or user.
+- **`decisions`**, **`appeals`** — deleted posts and blocks, each with at most
+  one appeal. `users.ban` is the end of the longest block still in force.
 
 ![Database schema](docs/db-schema.png)
+
+The administrators' part:
+
+![Administrators' part of the schema](docs/db-schema-admin.png)
 
 ## Security
 
@@ -280,11 +311,14 @@ Hibernate never changes it (`ddl-auto=none`).
   the thread-deleting procedure and Flyway migrations, including tests
   that check how a migration fills in data on an existing database.
   Others check what the database accounts can and cannot do.
+- **Admin server tests** (JUnit, `admin/src/test`) — signing in, distribution
+  of tasks, decisions, appeals and the log, with real databases.
 - **Superadmin program tests** (JUnit, `superadmin/src/test`) — appointing
-  and removing in its real window, with real databases.
+  and removing in its real window, up to signing in with the code.
 - **Browser tests** (Playwright, `e2e/`) — sign-up with phone and email
   confirmation, profile, feed, comments, groups and roles, friends,
-  search, sessions, themes and uploads.
+  search, sessions, themes and uploads, reports, the admin server and
+  appeals.
 - **Desktop tests** (JUnit, `desktop/src/test`) — the main scenarios
   of the browser tests against the same server, in the program's real
   windows: sign-up and saved session, feed with photos, videos and replies,
@@ -298,11 +332,12 @@ tests against the app started with Docker Compose.
 
 ```bash
 ./mvnw verify              # unit + integration tests (needs Docker)
+./mvnw -f admin/pom.xml verify
 
 cd e2e                     # browser tests
 npm ci
 npx playwright install chromium
-npm run stack:up           # a separate app + MySQL + Mailpit on port 8081
+npm run stack:up           # a separate stack, the app on port 8081
 npx playwright test
 ../mvnw -f ../desktop/pom.xml test -Pe2e   # desktop tests, on the same stack
 ../mvnw -f ../superadmin/pom.xml test -Pe2e   # superadmin program tests, too
@@ -312,8 +347,8 @@ npm run stack:down         # removes it together with the test data
 The browser and desktop tests use their own Compose project
 (`docker-compose.e2e.yml`), so they never touch the data on port 8080. The screenshots of the site above
 are made by `npm run screenshots` in `e2e/`, which fills that empty stack with
-demo data and captures the pages. The database diagram is drawn from
-`docs/db-schema.html` by `npm run db-schema`.
+demo data and captures the pages. The database diagrams are drawn from
+`docs/db-schema*.html` by `npm run db-schema`.
 
 ## License
 

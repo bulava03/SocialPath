@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import {
-    ADMIN_URL, PASSWORD, appointAdmin, newUserSession, post, publish, registerUser, removeAdmin, removeAllAdmins,
+    ADMIN_URL, PASSWORD, appointAdmin, newUserSession, post, publish, registerUser, removeAdmin, resetAdministration,
 } from "./helpers.js";
 
 // Tasks go to any administrator there is, so these tests take turns, and each
-// one starts without the administrators of the others.
+// one starts without the administrators and tasks of the others.
 test.describe.configure({ mode: "serial" });
-test.beforeEach(removeAllAdmins);
+test.beforeEach(resetAdministration);
 
 const ADMIN_PASSWORD = "quite a long password";
 // The smallest possible picture.
@@ -56,6 +56,8 @@ test("a reported post is seen with its photo and deleted", async ({ browser }) =
     const admin = await newAdmin(browser);
     const reported = await task(admin.page, words);
     await expect(reported).toContainText("Buy my watches");
+    // Photos are loaded when they come into view.
+    await reported.getByAltText("Photo").scrollIntoViewIfNeeded();
     await expect.poll(() => reported.getByAltText("Photo").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
     const photo = await author.page.request.get("/user/authorisation")
         .then(async response => (await response.text()).match(/\/images\/[a-f0-9-]+\.png/)[0]);

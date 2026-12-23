@@ -236,6 +236,8 @@ export function removeAdmin(login) {
     changeAdmins(`UPDATE site_admins SET removed_at = UTC_TIMESTAMP(6) WHERE login = '${login}'`);
 }
 
-export function removeAllAdmins() {
-    changeAdmins("UPDATE site_admins SET removed_at = UTC_TIMESTAMP(6) WHERE active");
+/** Leaves no administrators and no tasks of other tests, which would crowd the pages. */
+export function resetAdministration() {
+    changeAdmins(`UPDATE site_admins SET removed_at = UTC_TIMESTAMP(6) WHERE active;
+        UPDATE review_tasks SET status = 'GONE' WHERE status = 'OPEN'`);
 }

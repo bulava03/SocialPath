@@ -1,0 +1,14 @@
+/* The look of the database diagrams. */
+body{margin:0;background:#fff;font-family:"Segoe UI",Arial,sans-serif}
+#c{position:relative;width:1360px;height:884px;background:#fbf8f5}
+.t{position:absolute;width:260px;background:#fff;border:1px solid #e3d6ca;border-radius:8px;box-shadow:0 2px 6px rgba(80,50,20,.08);overflow:hidden;z-index:2;box-sizing:border-box}
+.t h{display:block;height:35px;line-height:35px;background:#e8832a;color:#fff;font-weight:600;font-size:15px;padding:0 12px;box-sizing:border-box}
+.t.ref h{background:#9a8f86}.t.lone{border-style:dashed}
+.r{display:flex;height:24.5px;line-height:24.5px;font-size:13px;padding:0 12px;border-top:1px solid #f1e9e2;color:#2b2b2b;box-sizing:border-box}
+.r span.n{flex:1}
+.k{font-size:10px;font-weight:700;border-radius:4px;padding:0 4px;margin-left:6px;align-self:center;line-height:16px}
+.PK{background:#fde3c8;color:#a14c00}.FK{background:#dde9f7;color:#2c5aa0}.UK{background:#e3f2e6;color:#2e7d4b}
+.note{font-size:11px;color:#8a8079;padding:4px 12px 6px;border-top:1px solid #f1e9e2;font-style:italic}
+svg#s{position:absolute;inset:0;z-index:3;pointer-events:none}
+#legend{position:absolute;left:40px;bottom:20px;font-size:13px;color:#6b625b;display:flex;gap:22px;align-items:center}
+#legend span{display:flex;align-items:center;gap:6px}
