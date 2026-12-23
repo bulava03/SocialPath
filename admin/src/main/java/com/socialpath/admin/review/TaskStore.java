@@ -103,6 +103,10 @@ public class TaskStore {
                 SELECT r.id, CASE
                     WHEN r.post_ref IN (SELECT MIN(x.id) FROM deleted_publications x GROUP BY x.decision_id)
                         THEN 'ACTION_TAKEN'
+                    WHEN EXISTS (
+                        SELECT 1 FROM deleted_publications x JOIN decisions d ON d.id = x.decision_id
+                        WHERE x.id = r.post_ref AND d.kind = 'BLOCK' AND d.user_login = r.user_login)
+                        THEN 'ACTION_TAKEN'
                     WHEN EXISTS (SELECT 1 FROM deleted_publications x WHERE x.id = r.post_ref) THEN 'PARENT_GONE'
                     WHEN r.parent_ref IS NOT NULL AND NOT EXISTS (SELECT 1 FROM publications x WHERE x.id = r.parent_ref)
                         THEN 'PARENT_GONE'
@@ -210,7 +214,7 @@ public class TaskStore {
     }
 
     /**
-     * Why a task was opened, for the decision made on it.
+     * Why a task was opened, to begin with when deciding on it.
      * @param task the task
      * @return the reason most of the reports give, the first of them when there are several
      */
@@ -218,6 +222,16 @@ public class TaskStore {
         return Reason.valueOf(jdbc.sql("""
                 SELECT reason FROM reports WHERE task_id = ? GROUP BY reason ORDER BY COUNT(*) DESC, MIN(id) LIMIT 1
                 """).param(task).query(String.class).single());
+    }
+
+    /**
+     * Closes the tasks about a user who is blocked for good; those about
+     * their posts are closed as the posts are gone.
+     * @param user the user
+     */
+    void closeAbout(String user) {
+        jdbc.sql("SELECT id FROM review_tasks WHERE open_user = ? FOR UPDATE").param(user).query(Long.class).list()
+                .forEach(task -> close(task, "BLOCKED", "ACTION_TAKEN"));
     }
 
     private LocalDateTime now() {

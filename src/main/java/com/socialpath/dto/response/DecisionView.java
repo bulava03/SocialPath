@@ -17,7 +17,7 @@ import java.util.List;
  * @param confirmed how many different administrators have found it right, of three
  * @param appeals the user's appeals, the first one first
  * @param note the conclusion of another appeal this decision was found mistaken with, or why there is nothing
- *             to appeal for, or null
+ *             to appeal for or the decision is final, or null
  */
 public record DecisionView(long id, String title, String reason, String postText, LocalDateTime madeAt,
                            LocalDateTime restorableUntil, State state, int confirmed, List<Appeal> appeals, String note) {

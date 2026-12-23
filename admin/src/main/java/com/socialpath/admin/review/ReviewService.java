@@ -40,7 +40,16 @@ public class ReviewService {
         return tasks.openOf(admin, TASKS_SHOWN).stream().map(task -> new TaskView(task.id(),
                 require(task.userLogin()),
                 task.publicationId() == null ? null : site.post(task.publicationId()).orElse(null),
-                tasks.reportsOf(task.id()))).toList();
+                tasks.reportsOf(task.id()), tasks.mainReason(task.id()), recordOf(task.userLogin()))).toList();
+    }
+
+    /**
+     * How often a user has been punished, to be seen before deciding about them again.
+     * @param login the user
+     * @return the record
+     */
+    public UserRecord recordOf(String login) {
+        return UserRecord.of(decisions.about(login), LocalDateTime.now(clock));
     }
 
     public long countOpenTasks(String admin) {
@@ -53,10 +62,12 @@ public class ReviewService {
      * @param admin the administrator, who must have the task
      * @param taskId the task
      * @param decision the decision
+     * @param deletion why the post is deleted, needed only for a task about one
      * @param period how long to block for, needed only for that
+     * @param block why the user is blocked, needed only for that
      */
     @Transactional
-    public void decide(String admin, long taskId, Decision decision, BlockPeriod period) {
+    public void decide(String admin, long taskId, Decision decision, Grounds deletion, BlockPeriod period, Grounds block) {
         TaskStore.Task task = tasks.lockOpen(taskId).filter(open -> admin.equals(open.assigneeLogin()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "The task is no longer yours"));
         if (task.isGone()) {
@@ -66,16 +77,17 @@ public class ReviewService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "There is no post to delete");
         }
         tasks.close(taskId, decision.status(), decision == Decision.DISMISS ? "DISMISSED" : "ACTION_TAKEN");
-        Reason reason = tasks.mainReason(taskId);
         if (decision == Decision.DISMISS) {
-            log.action(admin, "DISMISS", about(task.userLogin(), taskId, reason).append("post", task.publicationId()));
+            log.action(admin, "DISMISS", new Document("user", task.userLogin()).append("task", taskId)
+                    .append("post", task.publicationId()));
             return;
         }
         if (task.publicationId() != null) {
-            delete(admin, task.publicationId(), taskId, reason);
+            // With a block as well: a decision of its own, which can be appealed against by itself.
+            delete(admin, task.publicationId(), taskId, required(deletion));
         }
         if (decision == Decision.BLOCK) {
-            block(admin, task.userLogin(), period, taskId, reason);
+            block(admin, task.userLogin(), period, taskId, required(block));
         }
     }
 
@@ -85,18 +97,18 @@ public class ReviewService {
      * for a while.
      * @param admin the administrator
      * @param id the post
-     * @param reason why
+     * @param grounds why
      */
     @Transactional
-    public void deletePost(String admin, long id, Reason reason) {
-        delete(admin, id, null, reason);
+    public void deletePost(String admin, long id, Grounds grounds) {
+        delete(admin, id, null, grounds);
     }
 
-    private void delete(String admin, long id, Long task, Reason reason) {
+    private void delete(String admin, long id, Long task, Grounds grounds) {
         site.post(id).ifPresent(post -> {
-            decisions.deletePost(admin, post, task, reason);
+            decisions.deletePost(admin, post, task, grounds);
             // Without the text: the log is kept for good, and the post is not.
-            log.action(admin, "DELETE_POST", about(post.author(), task, reason).append("post", id)
+            log.action(admin, "DELETE_POST", about(post.author(), task, grounds).append("post", id)
                     .append("place", post.place()).append("files", post.media().size()));
         });
     }
@@ -112,7 +124,7 @@ public class ReviewService {
     @Transactional
     public boolean restorePost(String admin, String login, long decision) {
         boolean theirs = decisions.about(require(login).login()).stream()
-                .anyMatch(each -> each.id() == decision && each.isRestorable());
+                .anyMatch(each -> each.id() == decision && !each.isBlock() && each.isRestorable());
         if (!theirs) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
@@ -123,29 +135,41 @@ public class ReviewService {
         return restored;
     }
 
-    private static Document about(String user, Long task, Reason reason) {
-        return new Document("user", user).append("task", task).append("reason", reason.name());
+    private static Document about(String user, Long task, Grounds grounds) {
+        return new Document("user", user).append("task", task).append("reason", grounds.reason())
+                .append("note", grounds.note());
+    }
+
+    private static Grounds required(Grounds grounds) {
+        if (grounds == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A decision needs a reason");
+        }
+        return grounds;
     }
 
     /**
-     * Blocks a user. If they are blocked already, the longer block counts.
+     * Blocks a user. If they are blocked already, the longer block counts. A
+     * block without an end also deletes everything they have written.
      * @param admin the administrator
      * @param login the user
      * @param period for how long
-     * @param reason why
+     * @param grounds why
      */
     @Transactional
-    public void block(String admin, String login, BlockPeriod period, Reason reason) {
-        block(admin, login, period, null, reason);
+    public void block(String admin, String login, BlockPeriod period, Grounds grounds) {
+        block(admin, login, period, null, grounds);
     }
 
-    private void block(String admin, String login, BlockPeriod period, Long task, Reason reason) {
+    private void block(String admin, String login, BlockPeriod period, Long task, Grounds grounds) {
         Person user = require(login);
         if (period == null || user.login().equals(admin)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        decisions.addBlock(admin, user.login(), task, reason, period.from(LocalDateTime.now(clock)));
-        log.action(admin, "BLOCK", about(user.login(), task, reason).append("period", period.name()));
+        decisions.addBlock(admin, user.login(), task, grounds, period.from(LocalDateTime.now(clock)));
+        if (period == BlockPeriod.FOREVER) {
+            tasks.closeAbout(user.login());
+        }
+        log.action(admin, "BLOCK", about(user.login(), task, grounds).append("period", period.name()));
     }
 
     /**

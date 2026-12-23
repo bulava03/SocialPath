@@ -31,7 +31,7 @@ final class ModerationPages {
      */
     static Page decisions(Session session, Navigator navigator, Long appeal) {
         return Page.of(session, session.moderation()::decisions,
-                decisions -> EntryCard.onPanel(DecisionList.of(decisions, session, appeal, navigator::reload)));
+                decisions -> EntryCard.onPanel(DecisionList.of(decisions, session, appeal, false, navigator::reload)));
     }
 
     /**

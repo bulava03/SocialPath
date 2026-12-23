@@ -39,6 +39,7 @@ public class NotificationService {
         return jdbc.query("""
                 SELECT n.id, n.kind, n.created_at, n.read_at, n.decision_id, n.report_id, d.post_text, r.outcome,
                     n.kind = 'POST_DELETED' AND d.lifted_at IS NULL AND d.overturned_by IS NULL AND d.moot_at IS NULL
+                        AND d.closed_with IS NULL
                         AND NOT EXISTS (SELECT 1 FROM appeals a WHERE a.decision_id = d.id
                             AND (a.status = 'OPEN' OR a.instance = 3)) AS appealable
                 FROM notifications n

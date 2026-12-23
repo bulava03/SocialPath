@@ -18,8 +18,10 @@
     <div class="form-card decisions">
         <section th:replace="~{shared/moderationHeader :: block}"></section>
         <h1 class="form-title">Administrators' decisions</h1>
-        <p class="form-subtitle">You can appeal against each of them, even if a block is over. Every time another administrator
-            considers it. Once three have found a decision right, it is final.</p>
+        <p class="form-subtitle"><th:block th:text="${block != null and block.permanent}
+            ? 'You can appeal against the block without an end. The other decisions are closed with it.'
+            : 'You can appeal against each of them, even if a block is over.'"></th:block>
+            Every time another administrator considers it. Once three have found a decision right, it is final.</p>
 
         <article class="decision" th:each="decision : ${decisions}" th:id="'decision-' + ${decision.id}">
             <h2 th:text="${decision.title}"></h2>
@@ -47,7 +49,7 @@
                     <strong>The decision was mistaken.</strong>
                     <p th:text="${decision.note}"></p>
                 </div>
-                <p class="decision-meta" th:case="'FINAL'">Found right by 3 of 3 administrators: the decision is final.</p>
+                <p class="decision-meta" th:case="'FINAL'" th:text="${decision.note}"></p>
                 <details th:case="'APPEALABLE'" th:open="${openId == decision.id}">
                     <summary class="btn btn-soft" th:text="${decision.confirmed == 1} ? 'Appeal' : 'Appeal once more'"></summary>
                     <p class="decision-meta" th:text="'Found right by ' + ${decision.confirmed} + ' of 3 administrators.'"></p>

@@ -168,7 +168,11 @@ test("a block without an end is final once three administrators agree on it", as
     await reader.page.request.post(`/reports/user/${rude.user.login}`, { form: { reason: "ABUSE", comment: words } });
     const first = await newAdmin(browser);
     const reported = await task(first.page, words);
+    await expect(reported.getByRole("region", { name: "Earlier punishments" })).toContainText("None.");
+    await reported.getByLabel("Reason for blocking").selectOption({ label: "Something else" });
+    await reported.getByLabel("Explanation for blocking").fill("Threatens people");
     await reported.getByLabel("Block for").selectOption({ label: "Forever" });
+    first.page.on("dialog", dialog => dialog.accept());
     await reported.getByRole("button", { name: "Block user" }).click();
     await expect(reported).toHaveCount(0);
 
@@ -181,6 +185,7 @@ test("a block without an end is final once three administrators agree on it", as
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/decisions$/);
     await expect(page.getByRole("heading", { name: "Your account is blocked permanently" })).toBeVisible();
+    await expect(page.getByText("Threatens people").first()).toBeVisible();
     await page.goto("/group/getGroupCreationForm");
     await expect(page).toHaveURL(/\/decisions$/);
     expect((await page.request.post("/comments/addUserPublication", { multipart: { text: "Hi" } })).status()).toBe(403);
@@ -212,6 +217,7 @@ test("an accepted appeal lifts a block, and the bell tells about it", async ({ b
     const { page, user, close } = await newUserSession(browser);
     const first = await newAdmin(browser);
     await first.page.goto(`${ADMIN_URL}/users?login=${user.login}`);
+    await first.page.getByLabel("Reason for blocking").selectOption({ label: "Too many violations" });
     await first.page.getByLabel("Block for").selectOption({ label: "1 week" });
     await first.page.getByRole("button", { name: "Block", exact: true }).click();
     await expect(first.page.getByRole("button", { name: "Unblock" })).toBeVisible();
@@ -241,6 +247,7 @@ test("a block can be lifted without an appeal, and appealed against afterwards",
     await admin.page.getByRole("link", { name: "Users" }).click();
     await admin.page.getByLabel("Login").fill(user.user.login);
     await admin.page.getByRole("button", { name: "Find" }).click();
+    await admin.page.getByLabel("Reason for blocking").selectOption({ label: "Too many violations" });
     await admin.page.getByRole("button", { name: "Block", exact: true }).click();
     await admin.page.getByRole("button", { name: "Unblock" }).click();
     await expect(admin.page.getByText("Not blocked")).toBeVisible();
@@ -304,4 +311,41 @@ test("a removed administrator is out at once, and the tasks go to another one", 
     await expect(post(author.page, "Handed over")).toBeVisible();
 
     await Promise.all([author, reader, first, second].map(session => session.close()));
+});
+
+test("the administrator sees earlier punishments, and a permanent block takes every post away", async ({ browser }) => {
+    test.slow();
+    const author = await newUserSession(browser);
+    const admin = await newAdmin(browser);
+    const words = ["First", "Second"].map(word => `${word} by ${author.user.login}`);
+    for (const text of words) {
+        await author.page.request.post("/comments/addUserPublication", { multipart: { text } });
+    }
+    const { page } = admin;
+    await page.goto(`${ADMIN_URL}/users?login=${author.user.login}`);
+    const post = page.locator(".task").filter({ hasText: words[0] });
+    await post.getByLabel("Reason for deleting").selectOption({ label: "Something else" });
+    await post.getByRole("button", { name: "Delete" }).click();
+    // No usual reason fits, so there has to be an explanation.
+    await expect(post.getByLabel("Explanation for deleting")).toBeFocused();
+    await post.getByLabel("Explanation for deleting").fill("Sells tickets");
+    await post.getByRole("button", { name: "Delete" }).click();
+    const record = page.getByRole("region", { name: "Earlier punishments" });
+    await expect(record.getByRole("row", { name: "Deleted posts 1 1" })).toBeVisible();
+
+    page.on("dialog", dialog => dialog.accept());
+    await page.getByLabel("Block for").selectOption({ label: "Forever" });
+    await expect(page.getByText("Everything the user has written will be deleted")).toBeVisible();
+    await page.getByLabel("Reason for blocking").selectOption({ label: "Too many violations" });
+    await page.getByRole("button", { name: "Block", exact: true }).click();
+    await expect(page.getByText("Nothing published.")).toBeVisible();
+
+    await author.page.goto("/decisions");
+    await expect(author.page.getByText("Closed with the permanent block of the account")).toBeVisible();
+    // Only the block itself is left to appeal against.
+    await expect(author.page.getByText("Appeal", { exact: true })).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Unblock" }).click();
+    await expect(page.getByText(words[1])).toBeVisible();
+    await Promise.all([author.close(), admin.close()]);
 });

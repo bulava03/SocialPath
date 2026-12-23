@@ -4,6 +4,7 @@ import com.socialpath.dto.response.BlockView;
 import com.socialpath.dto.response.DecisionView;
 import com.socialpath.dto.response.DecisionView.Appeal;
 import com.socialpath.dto.response.DecisionView.State;
+import com.socialpath.entity.BlockReason;
 import com.socialpath.entity.ReportReason;
 import com.socialpath.entity.User;
 import com.socialpath.exception.ResourceNotFoundException;
@@ -70,23 +71,54 @@ public class DecisionService {
                 row.getString("text"), row.getString("conclusion")), login).stream()
                 .collect(Collectors.groupingBy(Stored::decision));
         return jdbc.query("""
-                SELECT d.id, d.kind, d.reason, d.post_text, d.made_at, d.blocked_until, d.lifted_at, d.restorable_until,
-                    d.moot_at, d.moot_reason, d.overturned_by, IF(o.decision_id = d.id, NULL, o.conclusion) AS note
+                SELECT d.id, d.kind, d.reason, d.note AS explanation, d.closed_with, d.post_text, d.made_at,
+                    d.blocked_until, d.lifted_at, d.restorable_until, d.moot_at, d.moot_reason, d.overturned_by, IF(o.decision_id = d.id, NULL, o.conclusion) AS note
                 FROM decisions d LEFT JOIN appeals o ON o.id = d.overturned_by
                 WHERE d.user_login = ? ORDER BY d.id DESC
                 """, (row, number) -> view(row, appeals.getOrDefault(row.getLong("id"), List.of())), login);
     }
 
     private static DecisionView view(ResultSet row, List<Stored> appeals) throws SQLException {
-        int confirmed = 1 + (int) appeals.stream().filter(each -> each.status().equals("UPHELD")).count();
+        boolean closed = row.getObject("closed_with") != null;
+        int confirmed = closed ? DecisionView.INSTANCES
+                : 1 + (int) appeals.stream().filter(each -> each.status().equals("UPHELD")).count();
         State state = stateOf(row, appeals, confirmed);
+        String note = switch (state) {
+            case MOOT -> MOOT.get(row.getString("moot_reason"));
+            case FINAL -> closed ? "Closed with the permanent block of the account: the decision is final."
+                    : "Found right by 3 of 3 administrators: the decision is final.";
+            default -> row.getString("note");
+        };
+        return new DecisionView(row.getLong("id"), title(row), reasonOf(row, row.getString("kind").equals("BLOCK")),
+                row.getString("post_text"), time(row, "made_at"), restorableUntil(row, state), state, confirmed,
+                appeals.stream().map(each -> new Appeal(each.text(), each.conclusion())).toList(), note);
+    }
+
+    // What a permanent block has taken returns with the block, not by an appeal of its own.
+    private static LocalDateTime restorableUntil(ResultSet row, State state) throws SQLException {
         LocalDateTime until = time(row, "restorable_until");
-        boolean restorable = until != null && until.isAfter(now()) && time(row, "lifted_at") == null
-                && state != State.MOOT && state != State.MISTAKEN;
-        return new DecisionView(row.getLong("id"), title(row), ReportReason.valueOf(row.getString("reason")).getLabel(),
-                row.getString("post_text"), time(row, "made_at"), restorable ? until : null, state, confirmed,
-                appeals.stream().map(each -> new Appeal(each.text(), each.conclusion())).toList(),
-                state == State.MOOT ? MOOT.get(row.getString("moot_reason")) : row.getString("note"));
+        boolean kept = until != null && until.isAfter(now()) && time(row, "lifted_at") == null
+                && row.getObject("closed_with") == null && row.getString("kind").equals("DELETE_POST");
+        return kept && state != State.MOOT && state != State.MISTAKEN ? until : null;
+    }
+
+    /**
+     * Puts the grounds of a decision into words.
+     * @param row a row with the reason and the explanation
+     * @param block whether it is a block, which has reasons of its own
+     * @return the usual reason with what the administrator has added, or only that when no usual one fitted
+     */
+    private static String reasonOf(ResultSet row, boolean block) throws SQLException {
+        String reason = row.getString("reason");
+        String explanation = row.getString("explanation");
+        if (explanation == null) {
+            return labelOf(reason, block);
+        }
+        return reason.equals("OTHER") ? explanation : labelOf(reason, block) + ": " + explanation;
+    }
+
+    private static String labelOf(String reason, boolean block) {
+        return block ? BlockReason.valueOf(reason).getLabel() : ReportReason.valueOf(reason).getLabel();
     }
 
     private static State stateOf(ResultSet row, List<Stored> appeals, int confirmed) throws SQLException {
@@ -143,13 +175,13 @@ public class DecisionService {
         }
         boolean permanent = user.getBan().getYear() == FOREVER;
         List<Block> longest = jdbc.query("""
-                SELECT d.reason,
-                    (SELECT COUNT(*) FROM appeals a WHERE a.decision_id = d.id AND a.status = 'UPHELD') + 1 AS confirmed,
+                SELECT d.reason, d.note AS explanation, IF(d.closed_with IS NULL, 1 + (
+                        SELECT COUNT(*) FROM appeals a WHERE a.decision_id = d.id AND a.status = 'UPHELD'), 3) AS confirmed,
                     (SELECT a.conclusion FROM appeals a WHERE a.decision_id = d.id AND a.status = 'UPHELD'
                         ORDER BY a.instance DESC LIMIT 1) AS conclusion
                 FROM decisions d WHERE d.user_login = ? AND d.kind = 'BLOCK' AND d.lifted_at IS NULL
                     AND (d.blocked_until IS NULL OR d.blocked_until = ?) ORDER BY confirmed, d.id DESC
-                """, (row, number) -> new Block(ReportReason.valueOf(row.getString("reason")).getLabel(),
+                """, (row, number) -> new Block(reasonOf(row, true),
                 row.getInt("confirmed"), row.getString("conclusion")), user.getLogin(), user.getBan());
         Block block = longest.isEmpty() ? new Block(null, DecisionView.INSTANCES, null) : longest.getFirst();
         boolean isFinal = block.confirmed() >= DecisionView.INSTANCES;
@@ -161,7 +193,8 @@ public class DecisionService {
     private static String noteOf(boolean permanent, boolean isFinal) {
         if (permanent) {
             return isFinal ? "Three administrators have considered this decision and found it right. It is final."
-                    : "The block has no end. Only an appeal can lift it, if the decision turns out to be mistaken.";
+                    : "The block has no end, and everything you have written is deleted. Only an appeal against the block "
+                    + "can bring it all back, if the decision turns out to be mistaken.";
         }
         return isFinal ? "Three administrators have found this decision right, so the block stays until then. After that "
                 + "the account opens by itself. You can still appeal against deleted posts."

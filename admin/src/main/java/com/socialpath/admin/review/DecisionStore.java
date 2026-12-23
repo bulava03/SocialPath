@@ -35,9 +35,9 @@ public class DecisionStore {
     private static final String DECISIONS = """
             SELECT d.*, EXISTS (SELECT 1 FROM deleted_publications x WHERE x.decision_id = d.id) AS kept FROM decisions d
             """;
-    /** Whether three administrators have found a decision right; %s stands for its table. */
+    /** Whether three administrators have found a decision right, or the block it was closed with; %1$s stands for its table. */
     private static final String FINAL = """
-            EXISTS (SELECT 1 FROM appeals f WHERE f.decision_id = %s.id AND f.instance = 3 AND f.status = 'UPHELD')
+            EXISTS (SELECT 1 FROM appeals f WHERE f.decision_id IN (%1$s.id, %1$s.closed_with) AND f.instance = 3 AND f.status = 'UPHELD')
             """;
 
     private final JdbcClient jdbc;
@@ -83,18 +83,19 @@ public class DecisionStore {
      * @param admin who decided so
      * @param post the post
      * @param task the case, or null
-     * @param reason why
+     * @param grounds why
      */
-    void deletePost(String admin, Post post, Long task, Reason reason) {
+    void deletePost(String admin, Post post, Long task, Grounds grounds) {
         KeyHolder decision = new GeneratedKeyHolder();
         jdbc.sql("""
-                INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, post_text, made_at,
+                INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, note, post_text, made_at,
                     restorable_until, parent_ref)
-                VALUES ('DELETE_POST', ?, ?, ?, ?, ?, ?, ?, ?)
-                """).params(post.author(), admin, task, reason.name(), post.text(), now(), now().plus(kept), post.parentId())
+                VALUES ('DELETE_POST', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """).params(post.author(), admin, task, grounds.reason(), grounds.note(), post.text(), now(),
+                        now().plus(kept), post.parentId())
                 .update(decision);
         long id = Objects.requireNonNull(decision.getKey()).longValue();
-        jdbc.sql("CALL archive_thread(?, ?)").params(post.id(), id).query(String.class).list();
+        jdbc.sql("CALL archive_thread(?, ?)").params(post.id(), id).update();
         notifications.aboutDecision(post.author(), Kind.POST_DELETED, id);
     }
 
@@ -108,9 +109,22 @@ public class DecisionStore {
         // A post before the comments under it, which may have been deleted by decisions of their own.
         List<Long> kept = jdbc.sql("""
                 SELECT x.decision_id FROM deleted_publications x JOIN decisions d ON d.id = x.decision_id
-                WHERE x.decision_id IN (:wanted) AND d.moot_at IS NULL GROUP BY x.decision_id ORDER BY MIN(x.id)
+                WHERE x.decision_id IN (:wanted) AND d.kind = 'DELETE_POST' AND d.moot_at IS NULL
+                GROUP BY x.decision_id ORDER BY MIN(x.id)
                 """).param("wanted", wanted).query(Long.class).list();
-        return kept.stream().filter(this::restorePost).toList();
+        List<Long> restored = kept.stream().filter(this::restorePost).toList();
+        restoreUnblocked();
+        return restored;
+    }
+
+    /** Puts back what people unblocked meanwhile had written under a post, now that it is there again. */
+    private void restoreUnblocked() {
+        jdbc.sql("""
+                SELECT DISTINCT d.id FROM decisions d JOIN deleted_publications x ON x.decision_id = d.id
+                JOIN publications above ON above.id = x.parent_id
+                WHERE d.kind = 'BLOCK' AND d.lifted_at IS NOT NULL
+                """).query(Long.class).list()
+                .forEach(block -> jdbc.sql("CALL restore_thread(?)").param(block).query(Boolean.class).single());
     }
 
     private boolean restorePost(long decision) {
@@ -132,7 +146,8 @@ public class DecisionStore {
         return jdbc.sql("""
                 SELECT d.id FROM decisions d WHERE d.restorable_until <= ?
                     AND EXISTS (SELECT 1 FROM deleted_publications x WHERE x.decision_id = d.id)
-                    AND NOT EXISTS (SELECT 1 FROM appeals p WHERE p.decision_id = d.id AND p.status = 'OPEN')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM appeals p WHERE p.decision_id IN (d.id, d.closed_with) AND p.status = 'OPEN')
                 """).param(now()).query(Long.class).list();
     }
 
@@ -223,14 +238,70 @@ public class DecisionStore {
         }
     }
 
-    void addBlock(String admin, String user, Long task, Reason reason, LocalDateTime until) {
-        KeyHolder decision = new GeneratedKeyHolder();
+    /**
+     * Blocks a user. A block without an end also takes everything they have
+     * written off the site, and closes what they could still appeal against:
+     * from then on only the block itself can be.
+     * @param admin who decided so
+     * @param user the user
+     * @param task the case, or null
+     * @param grounds why
+     * @param until the end, or null for none
+     */
+    void addBlock(String admin, String user, Long task, Grounds grounds, LocalDateTime until) {
+        KeyHolder key = new GeneratedKeyHolder();
         jdbc.sql("""
-                INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, made_at, blocked_until)
-                VALUES ('BLOCK', ?, ?, ?, ?, ?, ?)
-                """).params(user, admin, task, reason.name(), now(), until).update(decision);
+                INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, note, made_at, blocked_until,
+                    restorable_until)
+                VALUES ('BLOCK', ?, ?, ?, ?, ?, ?, ?, ?)
+                """).params(user, admin, task, grounds.reason(), grounds.note(), now(), until,
+                        until == null ? now().plus(kept) : null).update(key);
+        long block = Objects.requireNonNull(key.getKey()).longValue();
+        if (until == null) {
+            jdbc.sql("CALL archive_author(?, ?)").params(user, block).update();
+            // Another block without an end that is still on has to be appealed against as well.
+            jdbc.sql("""
+                    UPDATE decisions SET closed_with = ?
+                    WHERE user_login = ? AND id <> ? AND closed_with IS NULL AND overturned_by IS NULL
+                        AND NOT (kind = 'BLOCK' AND blocked_until IS NULL AND lifted_at IS NULL)
+                    """).params(block, user, block).update();
+            jdbc.sql("""
+                    UPDATE appeals p JOIN decisions d ON d.id = p.decision_id SET p.status = 'CLOSED', p.closed_at = ?
+                    WHERE d.closed_with = ? AND p.status = 'OPEN'
+                    """).params(now(), block).update();
+        }
         applyBlocks(user);
-        notifications.aboutDecision(user, Kind.BLOCKED, Objects.requireNonNull(decision.getKey()).longValue());
+        notifications.aboutDecision(user, Kind.BLOCKED, block);
+    }
+
+    /**
+     * Undoes what came with a block without an end: the posts return, and the
+     * closed decisions can be appealed against as before. An appeal that was
+     * being considered is considered again.
+     * @param user the user
+     */
+    private void undoPermanentBlocks(String user) {
+        boolean another = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM decisions
+                    WHERE user_login = ? AND kind = 'BLOCK' AND blocked_until IS NULL AND lifted_at IS NULL)
+                """).param(user).query(Boolean.class).single();
+        if (another) {
+            // As long as one is in force, everything stays as it is; lifting that one comes back to this.
+            return;
+        }
+        List<Long> lifted = jdbc.sql("""
+                SELECT id FROM decisions
+                WHERE user_login = ? AND kind = 'BLOCK' AND blocked_until IS NULL AND lifted_at IS NOT NULL
+                """).param(user).query(Long.class).list();
+        for (Long block : lifted) {
+            jdbc.sql("CALL restore_thread(?)").param(block).query(Boolean.class).single();
+            jdbc.sql("""
+                    UPDATE appeals p JOIN decisions d ON d.id = p.decision_id
+                    SET p.status = 'OPEN', p.closed_at = NULL, p.assignee_login = NULL, p.assigned_at = NULL
+                    WHERE d.closed_with = ? AND p.status = 'CLOSED' AND d.moot_at IS NULL
+                    """).param(block).update();
+            jdbc.sql("UPDATE decisions SET closed_with = NULL WHERE closed_with = ?").param(block).update();
+        }
     }
 
     /**
@@ -243,6 +314,7 @@ public class DecisionStore {
                 UPDATE decisions SET lifted_at = ? WHERE user_login = ? AND kind = 'BLOCK' AND lifted_at IS NULL
                     AND (blocked_until IS NULL OR blocked_until > ?)
                 """).params(now(), user, now()).update();
+        undoPermanentBlocks(user);
         applyBlocks(user);
         if (lifted > 0) {
             notifications.aboutDecision(user, Kind.UNBLOCKED, null);
@@ -264,6 +336,7 @@ public class DecisionStore {
                         AND (blocked_until IS NULL OR blocked_until > ?), ?, lifted_at)
                 WHERE id = ? AND user_login = ? AND overturned_by IS NULL
                 """).params(appeal, now(), now(), decision, user).update();
+        undoPermanentBlocks(user);
         applyBlocks(user);
     }
 
@@ -291,13 +364,15 @@ public class DecisionStore {
     private DecisionView read(ResultSet row) throws SQLException {
         LocalDateTime until = time(row, "blocked_until");
         List<DecisionView.Instance> appeals = instancesOf(row.getLong("id"));
-        boolean restorable = row.getBoolean("kept") && row.getObject("moot_at") == null
+        Long closedWith = row.getObject("closed_with", Long.class);
+        boolean restorable = row.getBoolean("kept") && closedWith == null && row.getObject("moot_at") == null
                 && appeals.stream().noneMatch(DecisionView.Instance::isLastWord);
         return new DecisionView(row.getLong("id"), row.getString("kind"), row.getString("admin_login"),
-                row.getObject("task_id", Long.class), Reason.valueOf(row.getString("reason")), row.getString("post_text"),
+                row.getObject("task_id", Long.class), new Grounds(row.getString("reason"), row.getString("note")).inWords("BLOCK".equals(row.getString("kind"))),
+                row.getString("post_text"),
                 time(row, "made_at"), until, time(row, "lifted_at"), row.getObject("overturned_by") != null,
                 appeals, until != null && !until.isAfter(now()),
-                restorable ? time(row, "restorable_until") : null, row.getObject("moot_at") != null, site.deletedMedia(row.getLong("id")));
+                restorable ? time(row, "restorable_until") : null, closedWith, row.getObject("moot_at") != null, site.deletedMedia(row.getLong("id")));
     }
 
     private List<DecisionView.Instance> instancesOf(long decision) {

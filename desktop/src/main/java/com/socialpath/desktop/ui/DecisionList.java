@@ -27,12 +27,16 @@ final class DecisionList {
      * @param decisions the decisions
      * @param session sends appeals
      * @param appeal the decision whose form is open from the start, or null
+     * @param permanentBlock whether the account is blocked for good, which closes all decisions but the block
      * @param onAppealed shows the list anew
      * @return the list
      */
-    static VBox of(List<Decision> decisions, Session session, Long appeal, Runnable onAppealed) {
+    static VBox of(List<Decision> decisions, Session session, Long appeal, boolean permanentBlock,
+                   Runnable onAppealed) {
         DecisionList list = new DecisionList(session, appeal, onAppealed);
-        return EntryCard.list("Administrators' decisions", "You can appeal against each of them, even if a block is over. "
+        return EntryCard.list("Administrators' decisions", (permanentBlock
+                ? "You can appeal against the block without an end. The other decisions are closed with it. "
+                : "You can appeal against each of them, even if a block is over. ")
                 + "Every time another administrator considers it. Once three have found a decision right, it is final.",
                 "There are none.", decisions, list::card);
     }
@@ -59,7 +63,7 @@ final class DecisionList {
     private void tellTheState(EntryCard card, Decision decision) {
         switch (decision.state()) {
             case CONSIDERED -> card.answer("The appeal is being considered.", null);
-            case FINAL -> card.text("Found right by 3 of 3 administrators: the decision is final.");
+            case FINAL -> card.text(decision.note());
             case MOOT -> card.answer(decision.appeals().isEmpty() ? "This cannot be appealed against any more."
                     : "The appeal is closed.", decision.note());
             case MISTAKEN -> {

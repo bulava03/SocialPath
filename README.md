@@ -229,7 +229,16 @@ SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
   administrator with the fewest open ones, but never to somebody it is about
   or who reported it. The tasks of a removed administrator go to the others.
 - **Decisions** — dismiss, delete the post, or block the user for a day, a
-  week, a month or forever.
+  week, a month or forever. Before deciding, the administrator sees how many
+  posts of the user were deleted and how many times they were blocked, in all
+  and month by month for the last six months; decisions found mistaken do not
+  count. A block has reasons of its own (a serious violation, too many of
+  them), not tied to one post; a deleted post has its own reason, and is a
+  separate decision to appeal against. Either can be explained in words, and
+  has to be when no usual reason fits.
+- **Permanent block** — everything the user has written is deleted, and their
+  other decisions and appeals are closed as final. Only the block itself can
+  be appealed against. If it is lifted, the posts and the appeals come back.
 - **Restoring** — a post deleted by an administrator is kept aside, with its
   replies and files, for six months (`DELETED_POSTS_KEPT`). It comes back
   exactly as it was when an appeal is satisfied, or when an administrator

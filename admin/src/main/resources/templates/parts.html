@@ -19,32 +19,72 @@
 <img class="avatar" alt="" th:fragment="avatar(person)"
      th:src="${#strings.isEmpty(person.imageId)} ? '/pictures/photo.png' : @{/media/{id}(id=${person.imageId})}">
 
-<select name="period" aria-label="Block for" th:fragment="periods">
-    <option th:each="period : ${periods}" th:value="${period.name()}" th:text="${period.label}"></option>
-</select>
+<!-- What the user has been punished for before: seen before any decision. -->
+<section class="record" th:fragment="record(record)" aria-label="Earlier punishments">
+    <div>
+        <h3>Earlier punishments</h3>
+        <p th:if="${record.clean}">None.</p>
+        <table th:unless="${record.clean}">
+            <tr><th></th><th>Last 6 months</th><th>In all</th></tr>
+            <tr><th>Deleted posts</th><td th:text="${record.recentDeletions}"></td><td th:text="${record.deletions}"></td></tr>
+            <tr><th>Blocks</th><td th:text="${record.recentBlocks}"></td><td th:text="${record.blocks}"></td></tr>
+        </table>
+        <p class="muted" th:if="${record.mistaken > 0}" th:text="'Not counted, found mistaken: ' + ${record.mistaken}"></p>
+    </div>
+    <!-- By months: how it goes, not only how much there is. -->
+    <svg th:unless="${record.clean}" viewBox="0 0 252 92" role="img" aria-label="By months">
+        <g th:each="month, at : ${record.months}" th:with="x=${at.index * 36 + 5}, unit=${54.0 / record.highest}">
+            <title th:text="${month.name + ': ' + month.deletions + ' deleted, ' + month.blocks + ' blocks'}"></title>
+            <rect class="bar-deleted" width="26" th:attr="x=${x},y=${74 - month.deletions * unit},height=${month.deletions * unit}"></rect>
+            <rect class="bar-blocked" width="26" th:attr="x=${x},y=${74 - month.total * unit},height=${month.blocks * unit}"></rect>
+            <text class="bar-number" th:if="${month.total > 0}" th:attr="x=${x + 13},y=${70 - month.total * unit}" th:text="${month.total}"></text>
+            <text th:attr="x=${x + 13}" y="88" th:text="${month.name}"></text>
+        </g>
+        <line x1="0" y1="74.5" x2="252" y2="74.5"></line>
+    </svg>
+</section>
 
-<select name="reason" aria-label="Reason" th:fragment="reasons">
-    <option th:each="reason : ${reasons}" th:value="${reason.name()}" th:text="${reason.label}"></option>
-</select>
+<!-- Why a post is deleted. -->
+<fieldset data-for="DELETE BLOCK" th:fragment="deletion(chosen)">
+    <legend>Why the post is deleted</legend>
+    <select name="reason" aria-label="Reason for deleting" data-note="note">
+        <option th:each="reason : ${reasons}" th:value="${reason.name()}" th:text="${reason.label}" th:selected="${reason == chosen}"></option>
+    </select>
+    <input name="note" maxlength="500" aria-label="Explanation for deleting" placeholder="Explanation, optional">
+</fieldset>
+
+<!-- Why a user is blocked, and for how long: for their conduct, not for one post. -->
+<fieldset data-for="BLOCK" th:fragment="block">
+    <legend>Why the user is blocked</legend>
+    <select name="blockReason" aria-label="Reason for blocking" data-note="blockNote" required>
+        <option value="">Choose a reason</option>
+        <option th:each="reason : ${blockReasons}" th:value="${reason.name()}" th:text="${reason.label}"></option>
+    </select>
+    <input name="blockNote" maxlength="500" aria-label="Explanation for blocking" placeholder="Explanation, optional">
+    <select name="period" aria-label="Block for">
+        <option th:each="period : ${periods}" th:value="${period.name()}" th:text="${period.label}"></option>
+    </select>
+    <p class="forever muted" hidden>Everything the user has written will be deleted, and their open appeals closed. Only the block itself can then be appealed against.</p>
+</fieldset>
 
 <!-- A decision and how it stands now. -->
 <div class="decision" th:fragment="decision(decision)">
     <p><strong th:text="${!decision.block ? 'Post deleted' : (decision.blockedUntil == null ? 'Blocked forever'
             : 'Blocked until ' + #temporals.format(decision.blockedUntil, 'dd.MM.yyyy HH:mm') + ' UTC')}"></strong>
         <span class="tag" th:if="${decision.mistaken}">mistaken</span>
-        <span class="tag" th:if="${decision.final}">final, 3 of 3</span>
+        <span class="tag" th:if="${decision.final}" th:text="${decision.closed} ? 'closed with a permanent block' : 'final, 3 of 3'"></span>
         <span class="tag" th:if="${decision.moot}">closed: what it answered is gone</span>
         <span class="tag" th:if="${decision.liftedAt != null}"
               th:text="${(decision.block ? 'lifted' : 'restored') + ' on ' + #temporals.format(decision.liftedAt, 'dd.MM.yyyy')}"></span>
         <span class="tag" th:if="${decision.over and decision.liftedAt == null}">over</span></p>
-    <p class="muted" th:text="${decision.reason.label + ' · ' + #temporals.format(decision.madeAt, 'dd.MM.yyyy HH:mm')
+    <p class="muted" th:text="${decision.reason + ' · ' + #temporals.format(decision.madeAt, 'dd.MM.yyyy HH:mm')
         + ' UTC · by ' + (decision.admin ?: 'a former administrator')}"></p>
     <div class="post">
         <p class="text" th:if="${!#strings.isEmpty(decision.postText)}" th:text="${decision.postText}"></p>
         <div th:replace="~{parts :: files(${decision.media})}"></div>
     </div>
     <p class="muted" th:if="${decision.restorable}"
-       th:text="'Can be restored until ' + ${#temporals.format(decision.restorableUntil, 'dd.MM.yyyy')}"></p>
+       th:text="${decision.block ? 'The posts can' : 'Can'} + ' be restored until ' + ${#temporals.format(decision.restorableUntil, 'dd.MM.yyyy')}"></p>
     <p class="muted" th:each="appeal : ${decision.appeals}" th:if="${appeal.conclusion != null}"
        th:text="${(appeal.status == 'UPHELD' ? 'Confirmed by ' : 'Overturned by ') + (appeal.admin ?: 'a former administrator')
         + ' (instance ' + appeal.number + ' of 3): ' + appeal.conclusion}"></p>

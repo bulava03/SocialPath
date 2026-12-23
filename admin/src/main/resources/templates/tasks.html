@@ -26,22 +26,27 @@
                 <p th:if="${report.comment != null}" th:text="${report.comment}"></p>
             </li>
         </ul>
-        <div class="actions">
-            <form method="post" th:action="@{/tasks/{id}(id=${task.id})}">
+        <section th:replace="~{parts :: record(${task.record})}"></section>
+        <form class="decide" method="post" th:action="@{/tasks/{id}(id=${task.id})}">
+            <th:block th:if="${task.post != null}">
+                <fieldset th:replace="~{parts :: deletion(${task.mainReason})}"></fieldset>
+            </th:block>
+            <fieldset th:replace="~{parts :: block}"></fieldset>
+            <div class="actions">
                 <button class="btn btn-soft" name="decision" value="DISMISS">Dismiss</button>
-                <button class="btn btn-danger" name="decision" value="DELETE" th:if="${task.post != null}">Delete post</button>
-            </form>
-            <form method="post" th:action="@{/tasks/{id}(id=${task.id})}">
-                <select th:replace="~{parts :: periods}"></select>
-                <button class="btn btn-danger" name="decision" value="BLOCK"
-                        th:text="${task.post != null} ? 'Delete and block' : 'Block user'"></button>
-            </form>
-        </div>
+                <span>
+                    <button class="btn btn-danger" name="decision" value="DELETE" th:if="${task.post != null}">Delete post</button>
+                    <button class="btn btn-danger" name="decision" value="BLOCK" data-blocks
+                            th:text="${task.post != null} ? 'Delete and block' : 'Block user'"></button>
+                </span>
+            </div>
+        </form>
     </article>
 
     <p class="panel empty" th:if="${#lists.isEmpty(tasks)}">Nothing to review.</p>
     <p class="muted more" th:if="${total > #lists.size(tasks)}"
        th:text="${total - #lists.size(tasks)} + ' more appear as you go.'"></p>
 </main>
+<script src="/script/decide.js"></script>
 </body>
 </html>

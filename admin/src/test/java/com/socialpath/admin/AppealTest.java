@@ -7,6 +7,8 @@ import com.socialpath.admin.review.Decision;
 import com.socialpath.admin.review.DecisionStore;
 import com.socialpath.admin.review.DecisionView;
 import com.socialpath.admin.review.Reason;
+import com.socialpath.admin.review.BlockReason;
+import com.socialpath.admin.review.Grounds;
 import com.socialpath.admin.review.ReviewService;
 import com.socialpath.admin.review.SiteData;
 import com.socialpath.admin.review.TaskDistributor;
@@ -28,6 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Appeals against decisions, in force and over, alone and in a chain. Ann decides, Ben considers. */
 class AppealTest extends DatabaseTest {
 
+    private static final Grounds DELETION = Grounds.of(Reason.SPAM, null);
+    private static final Grounds BLOCK = Grounds.of(BlockReason.REPEATED, null);
+
     @Autowired
     private AppealService appeals;
     @Autowired
@@ -46,7 +51,7 @@ class AppealTest extends DatabaseTest {
     }
 
     private void block(BlockPeriod period) {
-        review.block("ann", "alex", period, Reason.ABUSE);
+        review.block("ann", "alex", period, BLOCK);
     }
 
     private long latestDecision() {
@@ -94,8 +99,7 @@ class AppealTest extends DatabaseTest {
         jdbc.update("INSERT INTO reports (kind, user_login, reporter_login, reason, created_at) "
                 + "VALUES ('USER', 'alex', 'ben', 'ABUSE', NOW(6))");
         distributor.distribute();
-        review.decide("ann", jdbc.queryForObject("SELECT id FROM review_tasks", Long.class), Decision.BLOCK,
-                BlockPeriod.DAY);
+        review.decide("ann", jdbc.queryForObject("SELECT id FROM review_tasks", Long.class), Decision.BLOCK, DELETION, BlockPeriod.DAY, BLOCK);
         appeal(latestDecision());
         appoint("ben", "CODE");
         distributor.distribute();
@@ -201,8 +205,7 @@ class AppealTest extends DatabaseTest {
         jdbc.update("INSERT INTO reports (kind, publication_id, user_login, reporter_login, reason, comment, created_at) "
                 + "SELECT 'PUBLICATION', id, 'alex', 'bob', 'ABUSE', 'Rude', NOW(6) FROM publications");
         distributor.distribute();
-        review.decide("ann", jdbc.queryForObject("SELECT id FROM review_tasks", Long.class), Decision.BLOCK,
-                BlockPeriod.FOREVER);
+        review.decide("ann", jdbc.queryForObject("SELECT id FROM review_tasks", Long.class), Decision.BLOCK, DELETION, BlockPeriod.FOREVER, BLOCK);
         long block = latestDecision();
         appeal(block);
 
@@ -213,7 +216,7 @@ class AppealTest extends DatabaseTest {
         assertEquals(appeal.decision().taskId(), deletion.taskId());
 
         // One of the other decisions is Ben's own: that is for somebody else to judge.
-        review.block("ben", "alex", BlockPeriod.DAY, Reason.SPAM);
+        review.block("ben", "alex", BlockPeriod.DAY, BLOCK);
         long bens = latestDecision();
         appeals.answer("ben", appeal.id(), Verdict.OVERTURNED, "It was a joke indeed", List.of(deletion.id(), bens));
         assertTrue(decision(block).mistaken() && decision(deletion.id()).mistaken());
@@ -226,7 +229,7 @@ class AppealTest extends DatabaseTest {
                 + "VALUES ('USER', 'alex', 'bob', 'ABUSE', NOW(6))");
         distributor.distribute();
         long task = jdbc.queryForObject("SELECT id FROM review_tasks", Long.class);
-        review.decide("ann", task, Decision.BLOCK, BlockPeriod.WEEK);
+        review.decide("ann", task, Decision.BLOCK, DELETION, BlockPeriod.WEEK, BLOCK);
         review.unblock("ann", "alex");
         appeal(latestDecision());
         appeals.answer("ben", atBens().id(), Verdict.UPHELD, "Right", List.of());
@@ -246,14 +249,14 @@ class AppealTest extends DatabaseTest {
     @Test
     void aRefusedDecision_LeavesNoTrace() {
         jdbc.update("DELETE FROM log_outbox");
-        assertThrows(ResponseStatusException.class, () -> review.block("ann", "nobody", BlockPeriod.DAY, Reason.SPAM));
-        assertThrows(ResponseStatusException.class, () -> review.decide("ann", 404, Decision.DISMISS, null));
+        assertThrows(ResponseStatusException.class, () -> review.block("ann", "nobody", BlockPeriod.DAY, BLOCK));
+        assertThrows(ResponseStatusException.class, () -> review.decide("ann", 404, Decision.DISMISS, DELETION, null, null));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM log_outbox", Integer.class));
     }
 
     @Test
     void decisionsAboutOthers_AreNotTouched() {
-        review.block("ann", "bob", BlockPeriod.FOREVER, Reason.SPAM);
+        review.block("ann", "bob", BlockPeriod.FOREVER, BLOCK);
         long bobs = decisions.about("bob").getFirst().id();
         block(BlockPeriod.FOREVER);
         appeal(latestDecision());

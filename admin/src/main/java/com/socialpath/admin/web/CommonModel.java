@@ -3,6 +3,7 @@ package com.socialpath.admin.web;
 import com.socialpath.admin.account.Admin;
 import com.socialpath.admin.review.AppealService;
 import com.socialpath.admin.review.BlockPeriod;
+import com.socialpath.admin.review.BlockReason;
 import com.socialpath.admin.review.Reason;
 import com.socialpath.admin.review.ReviewService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,6 +28,7 @@ class CommonModel {
         model.addAttribute("me", me);
         model.addAttribute("periods", BlockPeriod.values());
         model.addAttribute("reasons", Reason.values());
+        model.addAttribute("blockReasons", BlockReason.values());
         model.addAttribute("taskCount", review.countOpenTasks(me.login()));
         model.addAttribute("appealCount", appeals.countOpenAppeals(me.login()));
     }

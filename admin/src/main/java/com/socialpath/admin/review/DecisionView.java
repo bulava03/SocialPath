@@ -9,7 +9,7 @@ import java.util.List;
  * @param kind DELETE_POST or BLOCK
  * @param admin the login of whoever decided, or null when they are gone
  * @param taskId the task it was made on, or null; the same task means the same case
- * @param reason why
+ * @param reason why, in words
  * @param postText the text of the deleted post, or null
  * @param madeAt when, in UTC
  * @param blockedUntil the end of the block, or null for one without an end
@@ -18,12 +18,13 @@ import java.util.List;
  * @param appeals its appeals so far, the first one first
  * @param over whether a block has run out by itself
  * @param restorableUntil until when the deleted post can be put back, or null when it cannot (any more)
+ * @param closedWith the permanent block it was closed with, which is as good as final, or null
  * @param moot whether the deleted comment has lost its place for good, and the decision its subject
  * @param media the files of the deleted post, while it is kept
  */
-public record DecisionView(long id, String kind, String admin, Long taskId, Reason reason, String postText,
+public record DecisionView(long id, String kind, String admin, Long taskId, String reason, String postText,
                            LocalDateTime madeAt, LocalDateTime blockedUntil, LocalDateTime liftedAt, boolean mistaken,
-                           List<Instance> appeals, boolean over, LocalDateTime restorableUntil, boolean moot,
+                           List<Instance> appeals, boolean over, LocalDateTime restorableUntil, Long closedWith, boolean moot,
                            List<Post.Media> media) {
 
     /**
@@ -46,7 +47,7 @@ public record DecisionView(long id, String kind, String admin, Long taskId, Reas
     }
 
     public boolean isFinal() {
-        return appeals.stream().anyMatch(Instance::isLastWord);
+        return isClosed() || appeals.stream().anyMatch(Instance::isLastWord);
     }
 
     public boolean isBlock() {
@@ -63,5 +64,19 @@ public record DecisionView(long id, String kind, String admin, Long taskId, Reas
 
     public boolean isRestorable() {
         return restorableUntil != null;
+    }
+
+    public boolean isClosed() {
+        return closedWith != null;
+    }
+
+    /**
+     * Whether the decision can be overturned together with another one. What
+     * a permanent block has closed can, when that block is found mistaken.
+     * @param other the decision that is considered
+     * @return true if it can
+     */
+    public boolean isOpenWith(long other) {
+        return !mistaken() && appeals.stream().noneMatch(Instance::isLastWord) && (closedWith == null || closedWith == other);
     }
 }

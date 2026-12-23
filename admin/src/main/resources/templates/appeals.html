@@ -27,13 +27,15 @@
             </li>
         </ul>
 
+        <section th:replace="~{parts :: record(${appeal.record})}"></section>
+
         <form class="form answer" method="post" th:action="@{/appeals/{id}(id=${appeal.id})}">
             <details th:unless="${appeal.related.isEmpty()}">
                 <summary th:text="'Other decisions about this user: ' + ${appeal.related.size()}"></summary>
                 <div class="related" th:each="other : ${appeal.related}">
                     <div th:replace="~{parts :: decision(${other})}"></div>
                     <p class="muted" th:if="${other.taskId != null and other.taskId == appeal.decision.taskId}">The same case.</p>
-                    <label class="also" th:if="${!other.mistaken and !other.final and other.admin != me.login}">
+                    <label class="also" th:if="${other.isOpenWith(appeal.decision.id) and other.admin != me.login}">
                         <input type="checkbox" name="also" th:value="${other.id}"> Mistaken as well
                     </label>
                 </div>

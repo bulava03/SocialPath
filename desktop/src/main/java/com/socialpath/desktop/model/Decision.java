@@ -14,7 +14,8 @@ import java.util.List;
  * @param state whether it can be appealed against, or why not
  * @param confirmed how many administrators have found it right; three make it final
  * @param appeals the user's appeals with the answers, the first one first
- * @param note why it was found mistaken along with another, or why there is nothing to appeal for, or null
+ * @param note why it was found mistaken along with another, or why there is nothing to appeal for or it is final,
+ *             or null
  */
 public record Decision(long id, String title, String reason, String postText, Instant madeAt, Instant restorableUntil,
                        State state, int confirmed, List<Appeal> appeals, String note) {

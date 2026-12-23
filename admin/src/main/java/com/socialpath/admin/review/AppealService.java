@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Stream;
@@ -29,9 +31,11 @@ public class AppealService {
     private final SiteData site;
     private final NotificationStore notifications;
     private final ActionLog log;
+    private final Clock clock;
 
     public AppealService(DecisionStore decisions, TaskStore tasks, SiteData site, NotificationStore notifications,
-                         ActionLog log) {
+                         ActionLog log, Clock clock) {
+        this.clock = clock;
         this.notifications = notifications;
         this.log = log;
         this.decisions = decisions;
@@ -53,7 +57,8 @@ public class AppealService {
         DecisionView subject = all.stream().filter(each -> each.id() == appeal.decisionId()).findFirst().orElseThrow();
         return new AppealView(appeal.id(), site.person(appeal.userLogin()).orElseThrow(), appeal.instance(), appeal.text(),
                 appeal.createdAt(), subject, appeal.taskId() == null ? List.of() : tasks.reportsOf(appeal.taskId()),
-                all.stream().filter(each -> each != subject).toList());
+                all.stream().filter(each -> each != subject).toList(),
+                UserRecord.of(all, LocalDateTime.now(clock)));
     }
 
     public long countOpenAppeals(String admin) {
@@ -93,7 +98,7 @@ public class AppealService {
         }
         List<Long> others = all.stream()
                 .filter(each -> alsoMistaken.contains(each.id()) && each.id() != appeal.decisionId())
-                .filter(each -> !each.mistaken() && !each.isFinal() && !admin.equals(each.admin())).map(DecisionView::id).toList();
+                .filter(each -> each.isOpenWith(appeal.decisionId()) && !admin.equals(each.admin())).map(DecisionView::id).toList();
         decisions.overturn(appeal.decisionId(), appeal.userLogin(), id);
         notifications.aboutDecision(appeal.userLogin(), Kind.APPEAL_ACCEPTED, appeal.decisionId());
         others.forEach(each -> {

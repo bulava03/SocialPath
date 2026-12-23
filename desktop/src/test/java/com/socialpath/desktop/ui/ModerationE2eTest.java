@@ -17,7 +17,7 @@ class ModerationE2eTest extends EndToEndTest {
      * @param until the end as SQL, or NULL
      */
     private static void block(String login, String until) {
-        database("INSERT INTO decisions (kind, reason, made_at, user_login, blocked_until) VALUES ('BLOCK', 'ABUSE', "
+        database("INSERT INTO decisions (kind, reason, made_at, user_login, blocked_until) VALUES ('BLOCK', 'REPEATED', "
                 + "UTC_TIMESTAMP(6), '" + login + "', " + until + "); UPDATE users SET ban = COALESCE(" + until
                 + ", '9999-12-31') WHERE login = '" + login + "'");
     }
@@ -67,7 +67,7 @@ class ModerationE2eTest extends EndToEndTest {
         block(anna.login(), "NULL");
         program.click("Reload");
         program.sees("Your account is blocked permanently");
-        program.sees("The block has no end.");
+        program.sees("The block has no end, and everything you have written is deleted.");
         program.click("Appeal");
         program.sees("Found right by 1 of 3 administrators.");
         program.click("Send appeal");

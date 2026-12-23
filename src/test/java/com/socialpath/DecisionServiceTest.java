@@ -40,7 +40,7 @@ class DecisionServiceTest extends MySqlRepositoryTest {
 
     private long block(String until, String lifted) {
         jdbc.update("INSERT INTO decisions (kind, user_login, reason, made_at, blocked_until, lifted_at) "
-                + "VALUES ('BLOCK', 'alex', 'ABUSE', '2026-01-01', " + until + ", " + lifted + ")");
+                + "VALUES ('BLOCK', 'alex', 'REPEATED', '2026-01-01', " + until + ", " + lifted + ")");
         return jdbc.queryForObject("SELECT MAX(id) FROM decisions", Long.class);
     }
 
@@ -58,7 +58,7 @@ class DecisionServiceTest extends MySqlRepositoryTest {
         assertEquals("Your account was blocked until 2 January 2026, 00:00 (UTC)", only().title());
         block("NULL", "'2026-01-02'");
         assertEquals("Your account was blocked, the block was lifted on 2 January 2026, 00:00 (UTC)", only().title());
-        assertEquals("Insults or threats", only().reason());
+        assertEquals("Too many violations", only().reason());
         assertTrue(decisions.anyAbout("alex"));
         assertFalse(decisions.anyAbout("bob"));
     }
@@ -148,7 +148,7 @@ class DecisionServiceTest extends MySqlRepositoryTest {
     }
 
     private long decision(String kind) {
-        jdbc.update("INSERT INTO decisions (kind, user_login, reason, made_at) VALUES (?, 'alex', 'SPAM', NOW(6))", kind);
+        jdbc.update("INSERT INTO decisions (kind, user_login, reason, note, made_at) VALUES (?, 'alex', 'OTHER', 'Sells tickets', NOW(6))", kind);
         return jdbc.queryForObject("SELECT MAX(id) FROM decisions", Long.class);
     }
 
@@ -183,5 +183,22 @@ class DecisionServiceTest extends MySqlRepositoryTest {
         assertEquals("A misunderstanding", both.get(0).appeals().getFirst().conclusion());
         assertNull(both.get(0).note());
         assertEquals("A misunderstanding", both.get(1).note());
+    }
+
+    @Test
+    void whatAPermanentBlockCloses_CannotBeAppealedAgainst() {
+        jdbc.update("INSERT INTO decisions (kind, user_login, reason, note, post_text, made_at, restorable_until) "
+                + "VALUES ('DELETE_POST', 'alex', 'SPAM', 'The same again', 'A joke', '2026-01-01', '2999-01-01')");
+        long deletion = only().id();
+        assertEquals("Spam: The same again", only().reason());
+        long block = block("NULL", "NULL");
+        jdbc.update("UPDATE decisions SET closed_with = ? WHERE id = ?", block, deletion);
+
+        DecisionView closed = decisions.about("alex").getLast();
+        assertEquals(DecisionView.State.FINAL, closed.state());
+        assertEquals(3, closed.confirmed());
+        assertEquals("Closed with the permanent block of the account: the decision is final.", closed.note());
+        assertNull(closed.restorableUntil());
+        assertEquals(DecisionView.State.APPEALABLE, only().state());
     }
 }

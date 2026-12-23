@@ -13,7 +13,9 @@ import java.util.List;
  * @param decision the decision they appeal against
  * @param reports what people reported in the same case
  * @param related all other decisions about the user, newest first
+ * @param record how often the user has been punished, this decision included
  */
 public record AppealView(long id, Person user, int instance, String text, LocalDateTime createdAt, DecisionView decision,
-                         List<TaskView.Reported> reports, List<DecisionView> related) {
+                         List<TaskView.Reported> reports, List<DecisionView> related,
+                         UserRecord record) {
 }

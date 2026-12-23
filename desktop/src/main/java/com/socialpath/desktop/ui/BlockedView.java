@@ -10,7 +10,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.util.concurrent.Callable;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 /**
  * The window while the account is blocked: the block, and with it the
@@ -48,16 +48,16 @@ class BlockedView extends BorderPane {
 
     private void openDecisions(Long appeal) {
         open(session.moderation()::decisions,
-                decisions -> DecisionList.of(decisions, session, appeal, () -> openDecisions(null)));
+                (block, decisions) -> DecisionList.of(decisions, session, appeal, block.permanent(), () -> openDecisions(null)));
     }
 
     private void openReports() {
-        open(session.moderation()::reports, reports -> ModerationPages.reportList(reports, null));
+        open(session.moderation()::reports, (block, reports) -> ModerationPages.reportList(reports, null));
     }
 
     private void openNotifications() {
         open(session.moderation()::notifications,
-                latest -> ModerationPages.notificationList(latest, this::openDecisions, this::openReports));
+                (block, latest) -> ModerationPages.notificationList(latest, this::openDecisions, this::openReports));
     }
 
     /**
@@ -66,7 +66,7 @@ class BlockedView extends BorderPane {
      * @param content builds it
      * @param <T> the type of the answer
      */
-    private <T> void open(Callable<T> request, Function<T, VBox> content) {
+    private <T> void open(Callable<T> request, BiFunction<Block, T, VBox> content) {
         ModerationApi api = session.moderation();
         session.run(api::overview, now -> {
             if (now.block() == null) {
@@ -74,7 +74,7 @@ class BlockedView extends BorderPane {
             } else if (now.block().lastWord()) {
                 show(now.block(), new VBox());
             } else {
-                session.run(request, answer -> show(now.block(), content.apply(answer)), this::fail);
+                session.run(request, answer -> show(now.block(), content.apply(now.block(), answer)), this::fail);
             }
         }, this::fail);
     }
