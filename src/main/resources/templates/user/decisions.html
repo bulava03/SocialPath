@@ -25,6 +25,9 @@
             <p class="decision-meta" th:text="${decision.reason + ' · ' + #temporals.format(decision.madeAt, 'dd.MM.yyyy HH:mm') + ' UTC'}"></p>
             <blockquote th:if="${!#strings.isEmpty(decision.postText)}" th:text="${decision.postText}"></blockquote>
 
+            <p class="decision-meta" th:if="${decision.restorableUntil != null}"
+               th:text="'It can be restored until ' + ${#temporals.format(decision.restorableUntil, 'dd.MM.yyyy')} + ', if the decision turns out to be mistaken.'"></p>
+
             <p class="decision-appeal" th:if="${decision.appeal != null}"><strong>Your appeal:</strong> <span th:text="${decision.appeal}"></span></p>
             <p class="form-notice" th:if="${decision.appeal != null and decision.conclusion == null}">The appeal is being considered.</p>
             <div class="decision-answer" th:if="${decision.conclusion != null}">

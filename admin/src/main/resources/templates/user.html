@@ -34,9 +34,14 @@
 
         <th:block th:unless="${#lists.isEmpty(decisions)}">
             <h2 class="title">Decisions</h2>
+            <p class="error" role="alert" th:if="${param.notRestored != null}">The post cannot be restored: what it answered, or its group, is gone.</p>
             <div class="panel task">
                 <div class="related" th:each="decision : ${decisions}">
                     <div th:replace="~{parts :: decision(${decision})}"></div>
+                    <form method="post" th:if="${decision.restorable}"
+                          th:action="@{/users/{login}/decisions/{id}/restore(login=${person.login},id=${decision.id})}">
+                        <button class="btn btn-soft">Restore post</button>
+                    </form>
                 </div>
             </div>
         </th:block>

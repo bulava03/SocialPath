@@ -1,13 +1,19 @@
 package com.socialpath.admin.review;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.Period;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -23,11 +29,15 @@ public class DecisionStore {
                 SELECT 1 FROM reports r WHERE r.task_id = d.task_id AND r.reporter_login = a.login)
             """;
     private static final String DECISIONS = """
-            SELECT d.*, p.text AS appeal, p.conclusion FROM decisions d LEFT JOIN appeals p ON p.decision_id = d.id
+            SELECT d.*, p.text AS appeal, p.conclusion,
+                EXISTS (SELECT 1 FROM deleted_publications x WHERE x.decision_id = d.id) AS kept
+            FROM decisions d LEFT JOIN appeals p ON p.decision_id = d.id
             """;
 
     private final JdbcClient jdbc;
+    private final SiteData site;
     private final Clock clock;
+    private final Period kept;
 
     /**
      * An open appeal as it is stored.
@@ -43,16 +53,71 @@ public class DecisionStore {
                   LocalDateTime createdAt) {
     }
 
-    public DecisionStore(JdbcClient jdbc, Clock clock) {
+    /**
+     * Creates the store.
+     * @param jdbc the database
+     * @param site the site's posts, for the files of deleted ones
+     * @param clock the time, in UTC
+     * @param kept how long a deleted post can be put back
+     */
+    public DecisionStore(JdbcClient jdbc, SiteData site, Clock clock, @Value("${app.review.deleted-posts-kept}") Period kept) {
         this.jdbc = jdbc;
+        this.site = site;
         this.clock = clock;
+        this.kept = kept;
     }
 
-    void addDeletion(String admin, String user, Long task, Reason reason, String text) {
+    /**
+     * Deletes a post or comment with all of its replies, and keeps them aside for a while.
+     * @param admin who decided so
+     * @param post the post
+     * @param task the case, or null
+     * @param reason why
+     */
+    void deletePost(String admin, Post post, Long task, Reason reason) {
+        KeyHolder decision = new GeneratedKeyHolder();
         jdbc.sql("""
-                INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, post_text, made_at)
-                VALUES ('DELETE_POST', ?, ?, ?, ?, ?, ?)
-                """).params(user, admin, task, reason.name(), text, now()).update();
+                INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, post_text, made_at, restorable_until)
+                VALUES ('DELETE_POST', ?, ?, ?, ?, ?, ?, ?)
+                """).params(post.author(), admin, task, reason.name(), post.text(), now(), now().plus(kept))
+                .update(decision);
+        jdbc.sql("CALL archive_thread(?, ?)").params(post.id(), Objects.requireNonNull(decision.getKey()).longValue())
+                .query(String.class).list();
+    }
+
+    /**
+     * Puts deleted posts back where they were. What cannot be put back,
+     * because the post it answered or its group is gone, stays deleted.
+     * @param wanted the decisions they were deleted with; others are ignored
+     * @return the decisions whose posts are back
+     */
+    List<Long> restorePosts(Collection<Long> wanted) {
+        // A post before the comments under it, which may have been deleted by decisions of their own.
+        List<Long> kept = jdbc.sql("""
+                SELECT decision_id FROM deleted_publications WHERE decision_id IN (:wanted)
+                GROUP BY decision_id ORDER BY MIN(id)
+                """).param("wanted", wanted).query(Long.class).list();
+        List<Long> restored = kept.stream()
+                .filter(each -> jdbc.sql("CALL restore_thread(?)").param(each).query(Boolean.class).single()).toList();
+        restored.forEach(each -> jdbc.sql("UPDATE decisions SET lifted_at = ? WHERE id = ?").params(now(), each).update());
+        return restored;
+    }
+
+    /**
+     * Finds the posts that have been kept long enough. While somebody appeals
+     * against the deletion, the post waits for the answer.
+     * @return the decisions they were deleted with
+     */
+    List<Long> expiredPosts() {
+        return jdbc.sql("""
+                SELECT d.id FROM decisions d WHERE d.restorable_until <= ?
+                    AND EXISTS (SELECT 1 FROM deleted_publications x WHERE x.decision_id = d.id)
+                    AND NOT EXISTS (SELECT 1 FROM appeals p WHERE p.decision_id = d.id AND p.status = 'OPEN')
+                """).param(now()).query(Long.class).list();
+    }
+
+    void purgePost(long decision) {
+        jdbc.sql("CALL purge_thread(?)").param(decision).update();
     }
 
     void addBlock(String admin, String user, Long task, Reason reason, LocalDateTime until) {
@@ -77,8 +142,8 @@ public class DecisionStore {
     }
 
     /**
-     * Declares a decision mistaken. A block that is still on is lifted; one
-     * that is over, or a deleted post, cannot be made good.
+     * Declares a decision mistaken. A block that is still on is lifted;
+     * posts are put back separately ({@link #restorePosts}).
      * @param decision the decision
      * @param user whom it is about; a decision about somebody else is left alone
      * @param appeal the appeal that showed it
@@ -120,7 +185,8 @@ public class DecisionStore {
         return new DecisionView(row.getLong("id"), row.getString("kind"), row.getString("admin_login"),
                 row.getObject("task_id", Long.class), Reason.valueOf(row.getString("reason")), row.getString("post_text"),
                 time(row, "made_at"), until, time(row, "lifted_at"), row.getObject("overturned_by") != null,
-                row.getString("appeal"), row.getString("conclusion"), until != null && !until.isAfter(now()));
+                row.getString("appeal"), row.getString("conclusion"), until != null && !until.isAfter(now()),
+                row.getBoolean("kept") ? time(row, "restorable_until") : null, site.deletedMedia(row.getLong("id")));
     }
 
     private static LocalDateTime time(ResultSet row, String column) throws SQLException {

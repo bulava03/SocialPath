@@ -58,13 +58,26 @@ public class SiteData {
     }
 
     private List<Media> media(long postId) {
-        return jdbc.sql("""
-                SELECT m.file_id, COALESCE(j.status = 'READY', TRUE) AS ready
-                FROM publication_media m LEFT JOIN video_jobs j ON j.file_id = m.file_id
-                WHERE m.publication_id = ? ORDER BY m.media_order
-                """).param(postId).query((row, number) -> {
-                    String id = row.getString("file_id");
-                    return new Media(id, VIDEOS.contains(id.substring(id.lastIndexOf('.') + 1)), row.getBoolean("ready"));
+        return media("publication_media m", "m.publication_id = ?", postId);
+    }
+
+    /**
+     * The files of a post deleted with a decision, while they are kept.
+     * @param decision the decision
+     * @return the files of the post itself, not of its replies
+     */
+    List<Media> deletedMedia(long decision) {
+        return media("deleted_publication_media m", "m.publication_id = ("
+                + "SELECT MIN(id) FROM deleted_publications WHERE decision_id = ?)", decision);
+    }
+
+    private List<Media> media(String table, String condition, long id) {
+        return jdbc.sql("SELECT m.file_id, COALESCE(j.status = 'READY', TRUE) AS ready FROM " + table
+                + " LEFT JOIN video_jobs j ON j.file_id = m.file_id WHERE " + condition + " ORDER BY m.media_order")
+                .param(id).query((row, number) -> {
+                    String file = row.getString("file_id");
+                    return new Media(file, VIDEOS.contains(file.substring(file.lastIndexOf('.') + 1)),
+                            row.getBoolean("ready"));
                 }).list();
     }
 
@@ -76,16 +89,5 @@ public class SiteData {
                 FROM users WHERE login = ? AND pending_since IS NULL
                 """).params(now, login).query((row, number) -> new Person(row.getString("login"), row.getString("name"),
                         row.getString("image_id"), row.getObject("blocked", LocalDateTime.class))).optional();
-    }
-
-    /**
-     * Deletes a post or comment with all of its replies. The files stay for
-     * the site to remove: this server may not touch them.
-     * @param id the post
-     */
-    public void deletePost(long id) {
-        for (String file : jdbc.sql("CALL delete_thread(?)").param(id).query(String.class).list()) {
-            jdbc.sql("INSERT IGNORE INTO deleted_files (file_id) VALUES (?)").param(file).update();
-        }
     }
 }

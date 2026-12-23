@@ -68,9 +68,7 @@ public class ReviewService {
         tasks.close(taskId, decision.status());
         Reason reason = tasks.mainReason(taskId);
         if (decision == Decision.DISMISS) {
-            String text = task.publicationId() == null ? null : site.post(task.publicationId()).map(Post::text).orElse(null);
-            log.action(admin, "DISMISS", about(task.userLogin(), taskId, reason).append("post", task.publicationId())
-                    .append("text", text));
+            log.action(admin, "DISMISS", about(task.userLogin(), taskId, reason).append("post", task.publicationId()));
             return;
         }
         if (task.publicationId() != null) {
@@ -83,7 +81,8 @@ public class ReviewService {
 
     /**
      * Deletes a post or comment nobody has reported, or not to this
-     * administrator; tasks about it close by themselves.
+     * administrator; tasks about it close by themselves. It can be put back
+     * for a while.
      * @param admin the administrator
      * @param id the post
      * @param reason why
@@ -95,11 +94,33 @@ public class ReviewService {
 
     private void delete(String admin, long id, Long task, Reason reason) {
         site.post(id).ifPresent(post -> {
-            decisions.addDeletion(admin, post.author(), task, reason, post.text());
+            decisions.deletePost(admin, post, task, reason);
+            // Without the text: the log is kept for good, and the post is not.
             log.action(admin, "DELETE_POST", about(post.author(), task, reason).append("post", id)
-                    .append("text", post.text()).append("place", post.place()).append("files", post.media().size()));
-            site.deletePost(id);
+                    .append("place", post.place()).append("files", post.media().size()));
         });
+    }
+
+    /**
+     * Puts a deleted post back without an appeal: an administrator, the same
+     * or another, has noticed the mistake.
+     * @param admin the administrator
+     * @param login whose post it is
+     * @param decision the decision it was deleted with
+     * @return whether it is back; not when the post it answered or its group is gone
+     */
+    @Transactional
+    public boolean restorePost(String admin, String login, long decision) {
+        boolean theirs = decisions.about(require(login).login()).stream()
+                .anyMatch(each -> each.id() == decision && each.isRestorable());
+        if (!theirs) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        boolean restored = !decisions.restorePosts(List.of(decision)).isEmpty();
+        if (restored) {
+            log.action(admin, "RESTORE_POST", new Document("user", login).append("decision", decision));
+        }
+        return restored;
     }
 
     private static Document about(String user, Long task, Reason reason) {

@@ -13,7 +13,9 @@ import java.time.LocalDateTime;
  * @param appeal the user's appeal, or null when there is none
  * @param mistaken whether the decision was found mistaken
  * @param conclusion the administrators' answer, or null while there is none
+ * @param restorableUntil until when the deleted post can still be put back, in
+ *                        UTC, or null when it is back or cannot be
  */
 public record DecisionView(long id, String title, String reason, String postText, LocalDateTime madeAt,
-                           String appeal, boolean mistaken, String conclusion) {
+                           String appeal, boolean mistaken, String conclusion, LocalDateTime restorableUntil) {
 }

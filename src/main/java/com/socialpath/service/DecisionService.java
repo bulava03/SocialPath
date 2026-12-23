@@ -38,7 +38,8 @@ public class DecisionService {
     public List<DecisionView> about(String login) {
         // The answer is that of the user's own appeal, or of the one that overturned this decision along with its own.
         return jdbc.query("""
-                SELECT d.id, d.kind, d.reason, d.post_text, d.made_at, d.blocked_until, d.lifted_at, a.text AS appeal,
+                SELECT d.id, d.kind, d.reason, d.post_text, d.made_at, d.blocked_until, d.lifted_at, d.restorable_until,
+                    a.text AS appeal,
                     d.overturned_by IS NOT NULL AS mistaken, COALESCE(a.conclusion, o.conclusion) AS conclusion
                 FROM decisions d
                 LEFT JOIN appeals a ON a.decision_id = d.id
@@ -47,15 +48,23 @@ public class DecisionService {
                 """, (row, number) -> new DecisionView(row.getLong("id"), title(row),
                 ReportReason.valueOf(row.getString("reason")).getLabel(), row.getString("post_text"),
                 time(row, "made_at"), row.getString("appeal"), row.getBoolean("mistaken"),
-                row.getString("conclusion")), login);
+                row.getString("conclusion"), restorableUntil(row)), login);
+    }
+
+    private static LocalDateTime restorableUntil(ResultSet row) throws SQLException {
+        LocalDateTime until = time(row, "restorable_until");
+        boolean possible = until != null && until.isAfter(LocalDateTime.now(ZoneOffset.UTC))
+                && row.getString("lifted_at") == null && !row.getBoolean("mistaken");
+        return possible ? until : null;
     }
 
     private static String title(ResultSet row) throws SQLException {
+        LocalDateTime lifted = time(row, "lifted_at");
         if (row.getString("kind").equals("DELETE_POST")) {
-            return "Your post was deleted";
+            return lifted == null ? "Your post was deleted"
+                    : "Your post was deleted, and restored on " + TIME.format(lifted) + " (UTC)";
         }
         LocalDateTime until = time(row, "blocked_until");
-        LocalDateTime lifted = time(row, "lifted_at");
         if (lifted != null) {
             return "Your account was blocked, the block was lifted on " + TIME.format(lifted) + " (UTC)";
         }

@@ -204,7 +204,7 @@ class ReviewTest extends DatabaseTest {
     }
 
     @Test
-    void deleting_TakesThePostWithItsReplies_AndLeavesTheFilesToTheSite() {
+    void deleting_TakesThePostWithItsReplies_AndHidesTheFiles() {
         appoint("ann");
         long post = post("alex");
         long reply = post("carol", post);
@@ -217,9 +217,9 @@ class ReviewTest extends DatabaseTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM publications", Integer.class));
         assertEquals(List.of("a.jpg", "b.mp4"),
                 jdbc.queryForList("SELECT file_id FROM deleted_files ORDER BY file_id", String.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM deleted_files WHERE expired", Integer.class));
         assertEquals("DELETED", onlyTask().get("status"));
         assertFalse(site.person("alex").orElseThrow().isBlocked());
-        jdbc.update("DELETE FROM deleted_files");
     }
 
     @Test

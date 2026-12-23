@@ -1,5 +1,6 @@
 package com.socialpath;
 
+import com.socialpath.service.DeletedFiles;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.web.ImageController;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,12 +24,14 @@ class ImageControllerTest {
     private static final String THUMB_ID = "0f8fad5b-d9cb-469f-a165-70867728950e_thumb.jpg";
 
     private FileStorageService fileStorageService;
+    private DeletedFiles deletedFiles;
     private ImageController controller;
 
     @BeforeEach
     void setUp() {
         fileStorageService = mock(FileStorageService.class);
-        controller = new ImageController(fileStorageService);
+        deletedFiles = mock(DeletedFiles.class);
+        controller = new ImageController(fileStorageService, deletedFiles);
     }
 
     private static Resource named(String filename) {
@@ -38,6 +41,15 @@ class ImageControllerTest {
                 return filename;
             }
         };
+    }
+
+    @Test
+    void aFileOfADeletedPost_IsNotServed() throws Exception {
+        Resource file = named(ID);
+        when(fileStorageService.getFileById(ID)).thenReturn(file);
+        when(deletedFiles.isHidden(ID)).thenReturn(true);
+
+        assertEquals(404, controller.getImage(ID, null).getStatusCode().value());
     }
 
     @Test
