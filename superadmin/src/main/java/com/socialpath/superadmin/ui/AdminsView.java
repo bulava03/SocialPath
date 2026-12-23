@@ -2,7 +2,9 @@ package com.socialpath.superadmin.ui;
 
 import com.socialpath.superadmin.data.Admin;
 import com.socialpath.superadmin.data.AdminStore;
+import com.socialpath.superadmin.data.OneTimeCode;
 import com.socialpath.superadmin.data.Person;
+import com.socialpath.superadmin.ui.PersonRow.Action;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -11,6 +13,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
+import java.util.concurrent.Callable;
 
 /** Who administers the site, with appointing and removing. */
 class AdminsView extends VBox {
@@ -48,28 +51,41 @@ class AdminsView extends VBox {
         }
         message.info("");
         tasks.run(() -> store.find(wanted), person -> person.ifPresentOrElse(
-                each -> found.getChildren().setAll(new PersonRow(each, "", "Appoint", "primary",
-                        "Make this person an administrator?", () -> appoint(each))),
+                each -> found.getChildren().setAll(new PersonRow(each, "", appointing(each, "Appoint", "primary"))),
                 () -> message.error("Nobody has the login " + wanted + ".")), message::error);
     }
 
-    private void appoint(Person person) {
-        change(() -> store.appoint(person.login()), person.name() + " is an administrator now.");
+    private Action appointing(Person person, String text, String style) {
+        return new Action(text, style, "Make this person an administrator?",
+                () -> change(() -> store.appoint(person.login()), person.name() + " is an administrator now."));
     }
 
-    private void remove(Person person) {
-        change(() -> store.remove(person.login()), person.name() + " is no longer an administrator.");
+    private Action givingCode(Person person) {
+        return new Action("New code", "soft", "Cancel the password and give a new code?",
+                () -> change(() -> store.newCode(person.login()), "The old password of " + person.name() + " is cancelled."));
     }
 
-    private void change(Runnable change, String done) {
-        setDisable(true);
-        tasks.run(() -> {
-            change.run();
+    private Action removing(Person person) {
+        return new Action("Remove", "danger", "Take the rights away?", () -> change(() -> {
+            store.remove(person.login());
             return null;
-        }, nothing -> {
+        }, person.name() + " is no longer an administrator."));
+    }
+
+    /**
+     * Carries out a change.
+     * @param change the change; gives a code to be shown, or null
+     * @param done what to say after it
+     */
+    private void change(Callable<OneTimeCode> change, String done) {
+        setDisable(true);
+        tasks.run(change, code -> {
             setDisable(false);
             login.clear();
             found.getChildren().clear();
+            if (code != null) {
+                found.getChildren().add(new CodeView(code));
+            }
             message.info(done);
             load();
         }, error -> {
@@ -88,16 +104,15 @@ class AdminsView extends VBox {
         List<Admin> former = admins.stream().filter(admin -> !admin.active()).toList();
         lists.getChildren().setAll(Ui.label("Administrators: " + active.size(), "section"));
         active.forEach(admin -> lists.getChildren().add(new PersonRow(admin.person(),
-                "since " + Ui.dateTime(admin.appointedAt()), "Remove", "danger",
-                "Take the rights away?", () -> remove(admin.person()))));
+                "since " + Ui.dateTime(admin.appointedAt()) + (admin.hasPassword() ? "" : " · no password yet"),
+                givingCode(admin.person()), removing(admin.person()))));
         if (active.isEmpty()) {
             lists.getChildren().add(Ui.label("Nobody administers the site.", "panel", "muted"));
         }
         if (!former.isEmpty()) {
             lists.getChildren().add(Ui.label("Former: " + former.size(), "section"));
             former.forEach(admin -> lists.getChildren().add(new PersonRow(admin.person(),
-                    "until " + Ui.dateTime(admin.removedAt()), "Appoint again", "soft",
-                    "Make this person an administrator?", () -> appoint(admin.person()))));
+                    "until " + Ui.dateTime(admin.removedAt()), appointing(admin.person(), "Appoint again", "soft"))));
         }
         lists.setAlignment(Pos.TOP_LEFT);
     }

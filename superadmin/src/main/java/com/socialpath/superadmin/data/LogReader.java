@@ -50,7 +50,7 @@ public class LogReader {
     }
 
     private static LogEvent event(Document stored) {
-        return new LogEvent("APPOINT_ADMIN".equals(stored.getString("action")),
+        return new LogEvent(LogEvent.Action.valueOf(stored.getString("action")),
                 new Person(stored.getString("user"), stored.getString("name")), stored.getDate("at").toInstant());
     }
 }

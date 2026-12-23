@@ -72,6 +72,12 @@
     -fx-text-fill: -sp-text-muted;
 }
 
+.code {
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
 .appointed, .removed {
     -fx-min-width: 80px;
     -fx-font-weight: bold;

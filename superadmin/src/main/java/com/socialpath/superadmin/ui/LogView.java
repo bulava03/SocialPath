@@ -51,8 +51,8 @@ class LogView extends VBox {
     }
 
     private static HBox row(LogEvent event) {
-        HBox row = new HBox(12, Ui.label(event.appointed() ? "Appointed" : "Removed",
-                event.appointed() ? "appointed" : "removed"),
+        HBox row = new HBox(12, Ui.label(event.action().label(),
+                event.action() == LogEvent.Action.REMOVE_ADMIN ? "removed" : "appointed"),
                 Ui.label(event.person().name() + " (" + event.person().login() + ")", "name"), Ui.spacer(),
                 Ui.label(Ui.dateTime(event.at()), "muted"));
         row.getStyleClass().addAll("panel", "person");

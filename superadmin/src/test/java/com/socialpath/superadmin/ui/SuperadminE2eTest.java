@@ -18,6 +18,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -25,22 +31,28 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The program's real window with the databases of the tests' stack
- * (docker-compose.e2e.yml), whose site carries the log to MongoDB.
+ * (docker-compose.e2e.yml), whose admin server carries the log to MongoDB.
  */
 @Tag("e2e")
 class SuperadminE2eTest {
 
     private static final LocalAddress MYSQL = LocalAddress.of("E2E_MYSQL", "127.0.0.1:3308");
     private static final LocalAddress MONGO = LocalAddress.of("E2E_MONGO", "127.0.0.1:27019");
+    private static final URI ADMIN_SERVER = URI.create(
+            System.getenv().getOrDefault("E2E_ADMIN", "http://localhost:8091"));
     private static final String PASSWORD = "superadmin-for-tests";
 
     private final String login = "s" + Long.toString(System.nanoTime(), 36);
@@ -215,6 +227,7 @@ class SuperadminE2eTest {
         assertEquals(false, isAdmin(), "nothing happens before the answer");
         click("Yes", this::isPersonsRow);
         sees("Tester " + login + " is an administrator now.");
+        sees("no password yet");
         assertEquals(true, isAdmin());
 
         type(login);
@@ -238,6 +251,57 @@ class SuperadminE2eTest {
         assertEquals(true, isAdmin());
     }
 
+    private String shownCode() {
+        return await("a code", Label.class, label -> label.getStyleClass().contains("code"), node -> node == window)
+                .getText();
+    }
+
+    /**
+     * Chooses a password on the admin server.
+     * @param code the one-time code
+     * @return whether it was accepted
+     */
+    private boolean activate(String code) throws Exception {
+        try (HttpClient browser = HttpClient.newHttpClient()) {
+            HttpResponse<String> form = browser.send(HttpRequest.newBuilder(ADMIN_SERVER.resolve("/activate")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            String cookie = form.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
+            Matcher token = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(form.body());
+            if (!token.find()) {
+                throw new AssertionError("No token in the form");
+            }
+            String fields = Map.of("_csrf", token.group(1), "login", login, "code", code, "password", "a long password",
+                    "repeated", "a long password").entrySet().stream()
+                    .map(field -> field.getKey() + "=" + URLEncoder.encode(field.getValue(), StandardCharsets.UTF_8))
+                    .collect(Collectors.joining("&"));
+            return browser.send(HttpRequest.newBuilder(ADMIN_SERVER.resolve("/activate")).header("Cookie", cookie)
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(fields)).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode() == 302;
+        }
+    }
+
+    @Test
+    void theCode_OpensTheAdminServer_UntilANewOneIsGiven() throws Exception {
+        signIn();
+        type(login);
+        click("Find");
+        click("Appoint", this::isPersonsRow);
+        click("Yes", this::isPersonsRow);
+        String first = shownCode();
+        click("New code", this::isPersonsRow);
+        click("Yes", this::isPersonsRow);
+        sees("The old password of Tester " + login + " is cancelled.");
+        String second = shownCode();
+        assertEquals(false, activate(first));
+        assertEquals(true, activate(second));
+
+        click("Lock");
+        signIn();
+        await("a password", Label.class, label -> label.getText().startsWith(login) && !label.getText().contains("no password"),
+                this::isPersonsRow);
+    }
+
     @Test
     void everyAction_IsInTheLog() throws InterruptedException {
         signIn();
@@ -248,7 +312,7 @@ class SuperadminE2eTest {
         click("Remove", this::isPersonsRow);
         click("Yes", this::isPersonsRow);
         sees("is no longer an administrator.");
-        // The site takes the events to MongoDB every few seconds.
+        // The admin server takes the events to MongoDB every few seconds.
         Thread.sleep(7_000);
         click("Log");
         sees("(" + login + ")");
