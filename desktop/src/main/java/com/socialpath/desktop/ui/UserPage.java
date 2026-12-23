@@ -89,6 +89,7 @@ final class UserPage {
             card.button("Friend requests", "nav", navigator::openFriendRequests);
         } else {
             addFriendship(card, profile);
+            card.report((reason, comment) -> session.people().report(profile.login(), reason, comment));
         }
         return card;
     }

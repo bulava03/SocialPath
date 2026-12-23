@@ -7,6 +7,7 @@ import com.socialpath.desktop.model.Profile;
 import com.socialpath.desktop.model.SearchResults;
 
 import java.util.List;
+import java.util.Map;
 
 /** Users' pages, friendships and the search. */
 public class PeopleApi {
@@ -52,6 +53,16 @@ public class PeopleApi {
      */
     public Friendship unfriend(String login) {
         return client.delete(user(login) + "/friendship", Relation.class).status();
+    }
+
+    /**
+     * Reports a user to the site's administrators.
+     * @param login the user
+     * @param reason the reason's code
+     * @param comment more about it, may be empty
+     */
+    public void report(String login, String reason, String comment) {
+        client.post(user(login) + "/reports", Map.of("reason", reason, "comment", comment));
     }
 
     public SearchResults search(String text) {
