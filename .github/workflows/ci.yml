@@ -22,6 +22,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          # Each job keeps the libraries it needs under a key of its own. With a
+          # common one, whichever job ends first would save only its own.
+          cache-dependency-path: |
+            pom.xml
+            admin/pom.xml
+            superadmin/pom.xml
 
       # System libraries the bundled ffmpeg needs on Linux (the same ones the
       # Dockerfile installs), so the HEIC/AVIF tests run instead of skipping.
@@ -76,6 +82,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: desktop/pom.xml
 
       # Repeated for the same reason as in the build job.
       - name: Get Maven
@@ -211,6 +218,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: |
+            desktop/pom.xml
+            superadmin/pom.xml
 
       # GTK, sound and FFmpeg are what JavaFX needs; Xvfb is a screen for its windows.
       - name: Install what the desktop program needs
