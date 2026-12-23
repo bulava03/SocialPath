@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialPath</title>
+    <link rel="stylesheet" href="/style/layout.css">
+    <link rel="stylesheet" href="/style/gradientPage.css">
+    <link rel="stylesheet" href="/style/userIconStyle.css">
+    <link rel="stylesheet" href="/style/forms.css">
+    <link rel="stylesheet" href="/style/decisions.css">
+    <th:block th:replace="~{shared/head :: common}"></th:block>
+</head>
+<body>
+<div th:if="${signedIn}" th:insert="~{shared/layout2 :: #layoutHeader}"></div>
+<div th:unless="${signedIn}" th:insert="~{shared/layout :: #layoutHeader}"></div>
+
+<main class="form-page">
+    <div class="form-card decisions">
+        <h1 class="form-title">Administrators' decisions</h1>
+        <p class="form-subtitle">You can appeal against each of them once, even if a block is over. Another administrator will consider it.</p>
+
+        <article class="decision" th:each="decision : ${decisions}" th:id="'decision-' + ${decision.id}">
+            <h2 th:text="${decision.title}"></h2>
+            <p class="decision-meta" th:text="${decision.reason + ' · ' + #temporals.format(decision.madeAt, 'dd.MM.yyyy HH:mm') + ' UTC'}"></p>
+            <blockquote th:if="${!#strings.isEmpty(decision.postText)}" th:text="${decision.postText}"></blockquote>
+
+            <p class="decision-appeal" th:if="${decision.appeal != null}"><strong>Your appeal:</strong> <span th:text="${decision.appeal}"></span></p>
+            <p class="form-notice" th:if="${decision.appeal != null and decision.conclusion == null}">The appeal is being considered.</p>
+            <div class="decision-answer" th:if="${decision.conclusion != null}">
+                <strong th:text="${decision.mistaken} ? 'The decision was mistaken.' : 'The decision was right.'"></strong>
+                <p th:text="${decision.conclusion}"></p>
+            </div>
+
+            <details th:if="${decision.appeal == null and !decision.mistaken}" th:open="${failedId == decision.id}">
+                <summary class="btn btn-soft">Appeal</summary>
+                <form class="form-stack" method="post" th:action="@{/decisions/{id}/appeal(id=${decision.id})}">
+                    <label class="name" th:for="'text-' + ${decision.id}">Why is the decision wrong?</label>
+                    <textarea class="field field-textarea" name="text" maxlength="1000" required th:id="'text-' + ${decision.id}"
+                              th:text="${failedId == decision.id ? failedText : ''}"></textarea>
+                    <p class="errortext" th:if="${failedId == decision.id}" th:text="${errorText}"></p>
+                    <button class="btn btn-primary" type="submit">Send appeal</button>
+                </form>
+            </details>
+        </article>
+        <p class="form-subtitle" th:if="${#lists.isEmpty(decisions)}">There are none.</p>
+    </div>
+</main>
+
+<footer id="layoutFooter">
+    <p>&copy; <span th:text="${#dates.year(#dates.createNow())}"></span> - SocialPath</p>
+</footer>
+</body>
+</html>

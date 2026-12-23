@@ -17,6 +17,7 @@ import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -136,8 +137,12 @@ public class User {
     private String education;
     private String workplace;
 
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    @Column(name = "ban")
+    /**
+     * Until when the account is blocked, in UTC; null or past for everyone
+     * else. Only the admin server writes it, never the site: a profile saved
+     * from an entity read before the block must not undo it.
+     */
+    @Column(name = "ban", insertable = false, updatable = false)
     private LocalDateTime ban;
 
     /**
@@ -155,6 +160,14 @@ public class User {
     @CollectionTable(name = "friend_invites", joinColumns = @JoinColumn(name = "user_login"))
     @Column(name = "inviter_login", length = 20, nullable = false)
     private List<String> friendInvites = new ArrayList<>();
+
+    /**
+     * Whether the account is blocked.
+     * @return true until the block ends
+     */
+    public boolean isBlocked() {
+        return ban != null && ban.isAfter(LocalDateTime.now(ZoneOffset.UTC));
+    }
 
     /**
      * Whether someone may see this user's phone number. An unconfirmed

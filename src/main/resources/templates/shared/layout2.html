@@ -16,6 +16,7 @@
             <a href="/user/getUserInfo">Personal information</a>
             <a href="/security/password">Settings</a>
             <a href="/group/getGroupCreationForm">Create a group</a>
+            <a th:if="${@decisionNotice.needed}" href="/decisions">Administrators' decisions</a>
             <form class="dropdown-logout" method="post" action="/auth/logout">
                 <button type="submit">Log out</button>
             </form>

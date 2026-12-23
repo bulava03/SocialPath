@@ -6,7 +6,6 @@ import com.socialpath.entity.User;
 import com.socialpath.entity.UserSession;
 import com.socialpath.exception.UserBannedException;
 import com.socialpath.security.JwtTokenProvider;
-import com.socialpath.security.SecurityUser;
 import com.socialpath.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -23,9 +22,7 @@ class ApiSignIn {
     private final JwtTokenProvider jwtTokenProvider;
 
     ResponseEntity<Object> complete(User user, HttpServletRequest request) {
-        if (!SecurityUser.fromUser(user).isEnabled()) {
-            throw new UserBannedException("Account is banned");
-        }
+        UserBannedException.throwIfBlocked(user);
         UserSession session = sessionService.open(user.getLogin(), request.getRemoteAddr(),
                 request.getHeader(HttpHeaders.USER_AGENT));
         return ResponseEntity.ok()

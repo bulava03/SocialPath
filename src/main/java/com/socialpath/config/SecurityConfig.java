@@ -63,6 +63,8 @@ public class SecurityConfig {
                                 "/registration/cancel",
                                 // The link in a confirmation letter may be opened on any device.
                                 "/email/confirm",
+                                // Checks by itself who may see it: also users with a blocked account.
+                                "/decisions/**",
                                 // Answers 404 unless the demo inbox is on (DemoSmsController).
                                 "/dev/sms",
                                 "/dev/sms/messages",

@@ -98,7 +98,8 @@
 /* ---------- reply and delete ---------- */
 
 .reply-btn,
-.delete-btn {
+.delete-btn,
+.report-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -115,7 +116,8 @@
 }
 
 .reply-btn::before,
-.delete-btn::before {
+.delete-btn::before,
+.report-btn::before {
     content: "";
     width: 15px;
     height: 15px;
@@ -130,6 +132,10 @@
 
 .delete-btn {
     --icon: var(--icon-trash);
+}
+
+.report-btn {
+    --icon: var(--icon-flag);
 }
 
 /* Replies that are not loaded yet: a quiet link-like button under the
@@ -159,7 +165,8 @@
 
 /* Line the first button's icon up with the text above it. */
 .comment > .reply-btn,
-.comment > .delete-btn:not(.reply-btn + .delete-btn) {
+.comment > .delete-btn:not(.reply-btn + .delete-btn),
+.comment > .avatar-link ~ .report-btn:not(.reply-btn ~ .report-btn, .delete-btn ~ .report-btn) {
     margin-left: -10px;
 }
 
@@ -168,13 +175,15 @@
     color: var(--brand-pastel-ink);
 }
 
-.delete-btn:hover {
+.delete-btn:hover,
+.report-btn:hover {
     background-color: var(--danger-pastel);
     color: var(--danger-pastel-ink);
 }
 
 .reply-btn:disabled,
-.delete-btn:disabled {
+.delete-btn:disabled,
+.report-btn:disabled {
     background: transparent;
     color: var(--text-muted);
     opacity: 0.6;

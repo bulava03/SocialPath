@@ -1,0 +1,355 @@
+/* The administrators' pages, in the colours of the site's Classic theme. */
+:root {
+    --brand: #e37f22;
+    --brand-hover: #f08d2e;
+    --brand-active: #a85608;
+    --brand-soft: rgba(227, 127, 34, 0.12);
+    --danger: #c9302c;
+    --danger-soft: rgba(201, 48, 44, 0.1);
+    --text: #262626;
+    --text-muted: #6b6b6b;
+    --page: #eceff2;
+    --panel: #ffffff;
+    --sunken: rgba(0, 0, 0, 0.04);
+    --line: rgba(0, 0, 0, 0.1);
+    --radius: 16px;
+    --radius-sm: 10px;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body,
+p,
+h1,
+h2 {
+    margin: 0;
+}
+
+body {
+    background: var(--page);
+    color: var(--text);
+    font: 15px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+a {
+    color: var(--brand-active);
+    font-weight: 600;
+}
+
+:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 56px;
+    padding: 0 22px;
+    background: linear-gradient(100deg, var(--brand), #ec9440);
+    color: #ffffff;
+}
+
+.header form {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.brand {
+    color: inherit;
+    font-size: 21px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.brand span {
+    font-weight: 400;
+}
+
+.header nav {
+    display: flex;
+    gap: 8px;
+    margin-right: auto;
+}
+
+main {
+    max-width: 960px;
+    margin: 24px auto;
+    padding: 0 15px;
+}
+
+main.narrow {
+    max-width: 450px;
+    margin-top: 48px;
+}
+
+.title {
+    margin-bottom: 16px;
+    font-size: 24px;
+}
+
+.panel {
+    padding: 20px 22px;
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: 0 2px 10px rgba(20, 30, 45, 0.08);
+}
+
+.empty {
+    padding: 36px 20px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.muted {
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.error {
+    padding: 9px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 14px;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 28px 32px;
+}
+
+.form h1 {
+    font-size: 24px;
+}
+
+.form label {
+    margin-top: 6px;
+    font-weight: 600;
+}
+
+.form .btn {
+    margin: 8px 0;
+}
+
+input,
+select,
+textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    color: inherit;
+    font: inherit;
+}
+
+.btn {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.btn-primary {
+    background: var(--brand);
+    color: #ffffff;
+}
+
+.btn-primary:hover {
+    background: var(--brand-hover);
+}
+
+.btn-soft {
+    background: var(--brand-soft);
+    color: var(--brand-active);
+}
+
+.btn-soft:hover {
+    background: var(--brand);
+    color: #ffffff;
+}
+
+.btn-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.btn-danger:hover {
+    background: var(--danger);
+    color: #ffffff;
+}
+
+.btn-header {
+    background: rgba(255, 255, 255, 0.2);
+    color: inherit;
+}
+
+.btn-header:hover {
+    background: rgba(255, 255, 255, 0.34);
+}
+
+/* ---------- tasks and users ---------- */
+
+.count {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--text-muted);
+    font-size: 15px;
+}
+
+h2.title {
+    margin-top: 24px;
+    font-size: 19px;
+}
+
+.task {
+    margin-bottom: 16px;
+    overflow-wrap: anywhere;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.avatar {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.post {
+    margin-top: 12px;
+}
+
+.post .text {
+    padding: 12px 14px;
+    border-left: 3px solid var(--brand);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--sunken);
+    white-space: pre-line;
+}
+
+.files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.files img,
+.files video {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    border-radius: var(--radius-sm);
+}
+
+.list {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.list li {
+    padding: 7px 0;
+    border-top: 1px solid var(--line);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.actions form {
+    display: flex;
+    gap: 8px;
+}
+
+.actions select {
+    width: auto;
+    padding: 7px 10px;
+}
+
+.search {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.more {
+    text-align: center;
+}
+
+/* ---------- decisions and appeals ---------- */
+
+.task h2 {
+    margin: 16px 0 6px;
+    font-size: 16px;
+}
+
+.tag {
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-active);
+    font-size: 13px;
+}
+
+.answer {
+    padding: 14px 0 0;
+}
+
+.answer .btn {
+    margin: 0;
+}
+
+.answer summary {
+    color: var(--brand-active);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.related {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.related:last-child {
+    border-bottom: none;
+}
+
+.also {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.also input {
+    width: auto;
+}

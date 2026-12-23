@@ -1,5 +1,6 @@
 package com.socialpath.security;
 
+import com.socialpath.entity.User;
 import com.socialpath.entity.UserSession;
 import com.socialpath.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,13 +25,18 @@ public class SignIn {
 
     /**
      * Signs a user in whose identity has been checked.
-     * @param login who signs in
+     * @param user who signs in
      * @param request the sign-in request, for the address and browser
      * @param response receives the auth cookie
-     * @return a redirect to the user's page
+     * @return a redirect to the user's page, or for a blocked account to the
+     *         decisions about it, where it can be appealed against
      */
-    public String complete(String login, HttpServletRequest request, HttpServletResponse response) {
-        UserSession session = sessionService.open(login, request.getRemoteAddr(),
+    public String complete(User user, HttpServletRequest request, HttpServletResponse response) {
+        if (user.isBlocked()) {
+            response.addHeader(HttpHeaders.SET_COOKIE, authCookie.issueForAppeals(user.getLogin()));
+            return "redirect:/decisions";
+        }
+        UserSession session = sessionService.open(user.getLogin(), request.getRemoteAddr(),
                 request.getHeader(HttpHeaders.USER_AGENT));
         response.addHeader(HttpHeaders.SET_COOKIE, authCookie.issue(session));
         return HOME;

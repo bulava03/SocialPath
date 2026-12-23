@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <h1 class="title">Appeals <span class="count" th:text="${total}"></span></h1>
+
+    <article class="panel task" th:each="appeal : ${appeals}" th:id="'appeal-' + ${appeal.id}">
+        <div class="head">
+            <img th:replace="~{parts :: avatar(${appeal.user})}">
+            <div>
+                <a th:href="@{/users(login=${appeal.user.login})}" th:text="${appeal.user.name}"></a>
+                <span class="muted" th:text="${appeal.user.login}"></span>
+                <p class="muted" th:text="'Appealed on ' + ${#temporals.format(appeal.createdAt, 'dd.MM.yyyy HH:mm')} + ' UTC'"></p>
+            </div>
+        </div>
+        <div class="post"><p class="text" th:text="${appeal.text}"></p></div>
+
+        <h2>Against the decision</h2>
+        <div th:replace="~{parts :: decision(${appeal.decision})}"></div>
+        <p class="muted" th:unless="${appeal.decision.inForce}">There is nothing left to undo; the conclusion is what matters.</p>
+        <ul class="list" th:unless="${appeal.reports.isEmpty()}">
+            <li th:each="report : ${appeal.reports}">
+                Reported: <strong th:text="${report.reason}"></strong>
+                <p th:if="${report.comment != null}" th:text="${report.comment}"></p>
+            </li>
+        </ul>
+
+        <form class="form answer" method="post" th:action="@{/appeals/{id}(id=${appeal.id})}">
+            <details th:unless="${appeal.related.isEmpty()}">
+                <summary th:text="'Other decisions about this user: ' + ${appeal.related.size()}"></summary>
+                <div class="related" th:each="other : ${appeal.related}">
+                    <div th:replace="~{parts :: decision(${other})}"></div>
+                    <p class="muted" th:if="${other.taskId != null and other.taskId == appeal.decision.taskId}">The same case.</p>
+                    <label class="also" th:if="${!other.mistaken and other.admin != me.login}">
+                        <input type="checkbox" name="also" th:value="${other.id}"> Mistaken as well
+                    </label>
+                </div>
+            </details>
+            <label th:for="'conclusion-' + ${appeal.id}">Conclusion</label>
+            <textarea name="conclusion" rows="3" maxlength="1000" required th:id="'conclusion-' + ${appeal.id}"
+                      placeholder="Why the decision was right or mistaken. The user will read this."></textarea>
+            <div class="actions">
+                <button class="btn btn-soft" name="verdict" value="UPHELD">The decision was right</button>
+                <button class="btn btn-primary" name="verdict" value="OVERTURNED"
+                        th:text="${appeal.decision.inForce} ? 'Mistaken, lift the block' : 'The decision was mistaken'"></button>
+            </div>
+        </form>
+    </article>
+
+    <p class="panel empty" th:if="${#lists.isEmpty(appeals)}">No appeals.</p>
+    <p class="muted more" th:if="${total > #lists.size(appeals)}"
+       th:text="${total - #lists.size(appeals)} + ' more appear as you go.'"></p>
+</main>
+</body>
+</html>

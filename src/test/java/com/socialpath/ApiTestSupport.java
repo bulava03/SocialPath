@@ -23,6 +23,7 @@ import com.socialpath.service.HandleAvatarService;
 import com.socialpath.service.PhoneVerificationService;
 import com.socialpath.service.ProfileService;
 import com.socialpath.service.RegistrationService;
+import com.socialpath.service.ReportService;
 import com.socialpath.service.SearchService;
 import com.socialpath.service.SessionService;
 import com.socialpath.service.ThemeService;
@@ -68,6 +69,7 @@ abstract class ApiTestSupport {
     protected CommentsService commentsService;
     protected SearchService searchService;
     protected GroupService groupService;
+    protected ReportService reports;
     protected PhoneVerificationService phoneVerification;
     protected EmailVerificationService emailVerification;
     protected HandleAvatarService avatars;
@@ -91,6 +93,7 @@ abstract class ApiTestSupport {
         commentsService = mock(CommentsService.class);
         searchService = mock(SearchService.class);
         groupService = mock(GroupService.class);
+        reports = mock(ReportService.class);
         phoneVerification = mock(PhoneVerificationService.class);
         emailVerification = mock(EmailVerificationService.class);
         avatars = mock(HandleAvatarService.class);
@@ -124,6 +127,7 @@ abstract class ApiTestSupport {
         context.registerBean(DemoSmsGateway.class, () -> new DemoSmsGateway(true));
         context.registerBean(MailInbox.class, () -> new MailInbox(null));
         context.registerBean(LocalValidatorFactoryBean.class);
+        context.registerBean(ReportService.class, () -> reports);
         context.registerBean(GroupService.class, () -> groupService);
         context.registerBean(SearchService.class, () -> searchService);
         context.registerBean(PasswordEncoder.class, () -> passwordEncoder);

@@ -16,8 +16,8 @@ import java.util.UUID;
 
 /**
  * The list of administrators in the site's database. Every change is written
- * to the log in the same transaction (log_outbox, from where the site takes
- * it to MongoDB), so there is no change without a trace.
+ * to the log in the same transaction (log_outbox, from where the admin
+ * server takes it to MongoDB), so there is no change without a trace.
  */
 public class AdminStore {
 
@@ -88,14 +88,21 @@ public class AdminStore {
     public List<Admin> all() {
         return run(connection -> {
             try (PreparedStatement query = connection.prepareStatement("""
-                    SELECT u.login, u.first_name, u.last_name, a.active, a.appointed_at, a.removed_at
+                    SELECT u.login, u.first_name, u.last_name, a.active, a.appointed_at, a.removed_at,
+                        COALESCE(c.has_password, FALSE) AS has_password, COUNT(d.id) AS decisions,
+                        COUNT(p.decision_id) AS appealed, COUNT(d.overturned_by) AS mistaken
                     FROM site_admins a JOIN users u ON u.login = a.login
+                    LEFT JOIN admin_accounts c ON c.login = a.login
+                    LEFT JOIN decisions d ON d.admin_login = a.login
+                    LEFT JOIN appeals p ON p.decision_id = d.id
+                    GROUP BY u.login, u.first_name, u.last_name, a.active, a.appointed_at, a.removed_at, c.has_password
                     ORDER BY a.active DESC, u.first_name, u.last_name, u.login
                     """); ResultSet row = query.executeQuery()) {
                 List<Admin> admins = new ArrayList<>();
                 while (row.next()) {
                     admins.add(new Admin(person(row), row.getBoolean("active"), instant(row, "appointed_at"),
-                            instant(row, "removed_at")));
+                            instant(row, "removed_at"), row.getBoolean("has_password"), row.getInt("decisions"),
+                            row.getInt("appealed"), row.getInt("mistaken")));
                 }
                 return admins;
             }
@@ -124,11 +131,12 @@ public class AdminStore {
     /**
      * Makes a user an administrator, for the first time or again.
      * @param wanted their login
+     * @return the code they choose their password with
      * @throws StoreException when they are one already or do not exist
      */
-    public void appoint(String wanted) {
-        run(connection -> {
-            Person person = find(connection, wanted).orElseThrow(() -> new StoreException("There is no such user."));
+    public OneTimeCode appoint(String wanted) {
+        return run(connection -> {
+            Person person = require(connection, wanted);
             // Neither statement touches an active administrator, so two clicks are not two events.
             int changed = update(connection, """
                     INSERT IGNORE INTO site_admins (login, appointed_at) VALUES (?, UTC_TIMESTAMP(6))
@@ -144,19 +152,59 @@ public class AdminStore {
             if (changed == 0) {
                 throw new StoreException(person.name() + " is an administrator already.");
             }
-            log(connection, "APPOINT_ADMIN", person);
-            return null;
+            log(connection, LogEvent.Action.APPOINT_ADMIN, person);
+            return giveCode(connection, person);
         });
     }
 
     /**
-     * Takes the rights away; the site notices at the person's next click.
+     * Gives an administrator a new code when the old one has expired or the
+     * password is forgotten. It cancels the password and signs them out.
+     * @param wanted their login
+     * @return the code
+     * @throws StoreException when they are not an administrator
+     */
+    public OneTimeCode newCode(String wanted) {
+        return run(connection -> {
+            Person person = require(connection, wanted);
+            // Changes nothing, but holds the row, so they are not removed meanwhile.
+            if (update(connection, "UPDATE site_admins SET appointed_at = appointed_at WHERE login = ? AND active",
+                    person.login()) == 0) {
+                throw new StoreException(person.name() + " is not an administrator.");
+            }
+            log(connection, LogEvent.Action.NEW_CODE, person);
+            return giveCode(connection, person);
+        });
+    }
+
+    private static OneTimeCode giveCode(Connection connection, Person person) throws SQLException {
+        OneTimeCode code = OneTimeCode.random();
+        update(connection, "INSERT IGNORE INTO admin_accounts (login) VALUES (?)", person.login());
+        try (PreparedStatement update = connection.prepareStatement("""
+                UPDATE admin_accounts SET password = NULL, failed_attempts = 0, locked_until = NULL,
+                    code_hash = ?, code_expires_at = UTC_TIMESTAMP(6) + INTERVAL 1 DAY
+                WHERE login = ?
+                """)) {
+            update.setString(1, code.hash());
+            update.setString(2, person.login());
+            update.executeUpdate();
+        }
+        update(connection, "DELETE FROM admin_sessions WHERE login = ?", person.login());
+        return code;
+    }
+
+    private static Person require(Connection connection, String wanted) throws SQLException {
+        return find(connection, wanted).orElseThrow(() -> new StoreException("There is no such user."));
+    }
+
+    /**
+     * Takes the rights away; the admin server notices at the person's next click.
      * @param wanted their login
      * @throws StoreException when they are not an administrator
      */
     public void remove(String wanted) {
         run(connection -> {
-            Person person = find(connection, wanted).orElseThrow(() -> new StoreException("There is no such user."));
+            Person person = require(connection, wanted);
             int changed = update(connection, """
                     UPDATE site_admins SET removed_at = GREATEST(UTC_TIMESTAMP(6), appointed_at)
                     WHERE login = ? AND active
@@ -164,7 +212,10 @@ public class AdminStore {
             if (changed == 0) {
                 throw new StoreException(person.name() + " is not an administrator.");
             }
-            log(connection, "REMOVE_ADMIN", person);
+            update(connection, "UPDATE admin_accounts SET password = NULL, code_hash = NULL WHERE login = ?",
+                    person.login());
+            update(connection, "DELETE FROM admin_sessions WHERE login = ?", person.login());
+            log(connection, LogEvent.Action.REMOVE_ADMIN, person);
             return null;
         });
     }
@@ -176,14 +227,14 @@ public class AdminStore {
         }
     }
 
-    private static void log(Connection connection, String action, Person person) throws SQLException {
+    private static void log(Connection connection, LogEvent.Action action, Person person) throws SQLException {
         try (PreparedStatement insert = connection.prepareStatement("""
                 INSERT INTO log_outbox (event_id, journal, happened_at, actor, action, details)
                 VALUES (?, 'SUPERADMIN_ACTIONS', UTC_TIMESTAMP(6), ?, ?, JSON_OBJECT('user', ?, 'name', ?))
                 """)) {
             insert.setString(1, UUID.randomUUID().toString());
             insert.setString(2, ACCOUNT);
-            insert.setString(3, action);
+            insert.setString(3, action.name());
             insert.setString(4, person.login());
             insert.setString(5, person.name());
             insert.executeUpdate();
@@ -191,16 +242,19 @@ public class AdminStore {
     }
 
     /**
-     * How many events the site has not taken to MongoDB yet.
+     * How many events the admin server has not taken to MongoDB yet.
+     * @param journal the part of the log
      * @return the number, normally 0
      */
-    public int waitingEvents() {
+    public int waitingEvents(LogEvent.Journal journal) {
         return run(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM log_outbox WHERE journal = 'SUPERADMIN_ACTIONS'");
-                    ResultSet row = query.executeQuery()) {
-                row.next();
-                return row.getInt(1);
+                    "SELECT COUNT(*) FROM log_outbox WHERE journal = ?")) {
+                query.setString(1, journal.name());
+                try (ResultSet row = query.executeQuery()) {
+                    row.next();
+                    return row.getInt(1);
+                }
             }
         });
     }

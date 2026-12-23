@@ -2,25 +2,35 @@ package com.socialpath.superadmin.ui;
 
 import com.socialpath.superadmin.data.Person;
 import javafx.geometry.Pos;
+import javafx.scene.control.Button;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-/** A person with one thing to do about them, which is asked about once more before it is done. */
+import java.util.Arrays;
+
+/** A person with what can be done about them; each thing is asked about once more before it is done. */
 class PersonRow extends HBox {
 
     private final HBox actions = new HBox(8);
 
     /**
-     * Creates the row.
-     * @param person who
-     * @param note more about them, may be empty
-     * @param action the button's text
+     * Something to do about the person.
+     * @param text the button's text
      * @param style its look
      * @param question asked after a click on it
      * @param onConfirmed does it
      */
-    PersonRow(Person person, String note, String action, String style, String question, Runnable onConfirmed) {
+    record Action(String text, String style, String question, Runnable onConfirmed) {
+    }
+
+    /**
+     * Creates the row.
+     * @param person who
+     * @param note more about them, may be empty
+     * @param possible what can be done
+     */
+    PersonRow(Person person, String note, Action... possible) {
         super(12);
         getStyleClass().addAll("panel", "person");
         setAlignment(Pos.CENTER_LEFT);
@@ -31,13 +41,18 @@ class PersonRow extends HBox {
         HBox.setHgrow(who, Priority.ALWAYS);
         actions.setAlignment(Pos.CENTER_RIGHT);
         getChildren().addAll(who, actions);
-        ask(action, style, question, onConfirmed);
+        offer(possible);
     }
 
-    private void ask(String action, String style, String question, Runnable onConfirmed) {
-        actions.getChildren().setAll(Ui.button(action, style, () -> actions.getChildren().setAll(
-                Ui.label(question, "question"),
-                Ui.button("Yes", style, onConfirmed),
-                Ui.button("Cancel", "soft", () -> ask(action, style, question, onConfirmed)))));
+    private void offer(Action... possible) {
+        actions.getChildren().setAll(Arrays.stream(possible)
+                .map(action -> Ui.button(action.text(), action.style(), () -> ask(action, possible)))
+                .toArray(Button[]::new));
+    }
+
+    private void ask(Action action, Action... possible) {
+        actions.getChildren().setAll(Ui.label(action.question(), "question"),
+                Ui.button("Yes", action.style(), action.onConfirmed()),
+                Ui.button("Cancel", "soft", () -> offer(possible)));
     }
 }

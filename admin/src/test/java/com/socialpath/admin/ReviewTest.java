@@ -1,0 +1,264 @@
+package com.socialpath.admin;
+
+import com.socialpath.admin.review.BlockPeriod;
+import com.socialpath.admin.review.Decision;
+import com.socialpath.admin.review.Reason;
+import com.socialpath.admin.review.ReviewService;
+import com.socialpath.admin.review.SiteData;
+import com.socialpath.admin.review.TaskDistributor;
+import com.socialpath.admin.review.TaskView;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** From a report to a decision, with the real SQL, where most of the rules are. */
+class ReviewTest extends DatabaseTest {
+
+    @Autowired
+    private ReviewService review;
+    @Autowired
+    private TaskDistributor distributor;
+    @Autowired
+    private SiteData site;
+
+    @BeforeEach
+    void people() {
+        List.of("alex", "bob", "carol", "ann", "ben").forEach(this::user);
+    }
+
+    private void appoint(String login) {
+        appoint(login, "CODE");
+    }
+
+    private long post(String author) {
+        return post(author, null);
+    }
+
+    private long post(String author, Long parent) {
+        jdbc.update("INSERT INTO publications (author_login, parent_id, root_id, text, created_at) "
+                + "VALUES (?, ?, ?, 'Text', NOW(6))", author, parent, parent);
+        return jdbc.queryForObject("SELECT MAX(id) FROM publications", Long.class);
+    }
+
+    private void report(String reporter, long post) {
+        jdbc.update("INSERT INTO reports (kind, publication_id, user_login, reporter_login, reason, comment, created_at) "
+                + "SELECT 'PUBLICATION', id, author_login, ?, 'SPAM', 'Again', NOW(6) FROM publications WHERE id = ?",
+                reporter, post);
+    }
+
+    private void report(String reporter, String user) {
+        jdbc.update("INSERT INTO reports (kind, user_login, reporter_login, reason, created_at) "
+                + "VALUES ('USER', ?, ?, 'ABUSE', NOW(6))", user, reporter);
+    }
+
+    private Map<String, Object> onlyTask() {
+        return jdbc.queryForMap("SELECT * FROM review_tasks");
+    }
+
+    private long taskId() {
+        return (Long) onlyTask().get("id");
+    }
+
+    private void distribute() {
+        distributor.distribute();
+    }
+
+    // ---------- distribution ----------
+
+    @Test
+    void reportsOfTheSameThing_ShareATask_UntilItIsClosed() {
+        appoint("ann");
+        long post = post("alex");
+        report("bob", post);
+        distribute();
+        report("carol", post);
+        distribute();
+        assertEquals(2, review.openTasks("ann").getFirst().reports().size());
+
+        review.decide("ann", taskId(), Decision.DISMISS, null);
+        report("ben", post);
+        distribute();
+        assertEquals(1, review.openTasks("ann").getFirst().reports().size());
+    }
+
+    @Test
+    void tasks_AreSharedEvenly() {
+        appoint("ann");
+        appoint("ben");
+        IntStream.range(0, 6).forEach(i -> report("bob", post("alex")));
+        distribute();
+
+        assertEquals(3, review.countOpenTasks("ann"));
+        assertEquals(3, review.countOpenTasks("ben"));
+    }
+
+    @Test
+    void aTask_WaitsUntilSomeoneCanTakeIt() {
+        report("bob", "ann");
+        report("ben", "ann");
+        // Ann is who it is about, Ben is one of those who reported it.
+        appoint("ann");
+        appoint("ben");
+        distribute();
+        assertNull(onlyTask().get("assignee_login"));
+
+        appoint("carol");
+        distribute();
+        assertEquals("carol", onlyTask().get("assignee_login"));
+    }
+
+    @Test
+    void theTasksOfARemovedAdministrator_GoToTheOthers_ExceptTheClosedOnes() {
+        appoint("ann");
+        report("bob", post("alex"));
+        distribute();
+        review.decide("ann", taskId(), Decision.DISMISS, null);
+        report("bob", post("alex"));
+        report("bob", post("alex"));
+        distribute();
+
+        appoint("ben");
+        remove("ann");
+        distribute();
+        assertEquals(0, review.countOpenTasks("ann"));
+        assertEquals(2, review.countOpenTasks("ben"));
+        assertEquals("ann", jdbc.queryForObject("SELECT assignee_login FROM review_tasks WHERE status = 'DISMISSED'",
+                String.class));
+
+        remove("ben");
+        distribute();
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM review_tasks WHERE status = 'OPEN' "
+                + "AND assignee_login IS NULL", Integer.class));
+    }
+
+    @Test
+    void anAdministrator_WhoReportsWhatTheyReview_LosesTheTask() {
+        appoint("ann");
+        long post = post("alex");
+        report("bob", post);
+        distribute();
+        report("ann", post);
+        distribute();
+        assertNull(onlyTask().get("assignee_login"));
+    }
+
+    @Test
+    void aPostDeletedMeanwhile_ClosesItsTask_AndItsNewReportsMakeNone() {
+        appoint("ann");
+        long post = post("alex");
+        report("bob", post);
+        distribute();
+        report("carol", post);
+        jdbc.update("DELETE FROM publications");
+        assertEquals(List.of(), review.openTasks("ann"));
+
+        distribute();
+        assertEquals("GONE", onlyTask().get("status"));
+    }
+
+    @Test
+    void severalRoundsAtOnce_MakeOneTask() {
+        appoint("ann");
+        long post = post("alex");
+        List.of("bob", "carol", "ben").forEach(reporter -> report(reporter, post));
+        IntStream.range(0, 4).mapToObj(i -> CompletableFuture.runAsync(this::distribute)).toList()
+                .forEach(CompletableFuture::join);
+
+        assertEquals("ann", onlyTask().get("assignee_login"));
+        assertEquals(3, review.openTasks("ann").getFirst().reports().size());
+    }
+
+    // ---------- decisions ----------
+
+    @Test
+    void aTask_ShowsWhatWasReported_AndWhere() {
+        appoint("ann");
+        long post = post("alex");
+        long comment = post("carol", post);
+        jdbc.update("INSERT INTO publication_media (publication_id, media_order, file_id) VALUES (?, 0, 'a.jpg')", comment);
+        report("bob", comment);
+        report("bob", "alex");
+        distribute();
+
+        List<TaskView> tasks = review.openTasks("ann");
+        TaskView about = tasks.getFirst();
+        assertEquals("carol", about.user().login());
+        assertEquals("Comment on the page of alex", about.post().place());
+        assertEquals("a.jpg", about.post().media().getFirst().id());
+        assertEquals("Spam", about.reports().getFirst().reason());
+        assertEquals("Again", about.reports().getFirst().comment());
+        assertNull(tasks.get(1).post());
+        assertEquals("Insults or threats", tasks.get(1).reports().getFirst().reason());
+    }
+
+    @Test
+    void deleting_TakesThePostWithItsReplies_AndLeavesTheFilesToTheSite() {
+        appoint("ann");
+        long post = post("alex");
+        long reply = post("carol", post);
+        jdbc.update("INSERT INTO publication_media (publication_id, media_order, file_id) VALUES (?, 0, 'a.jpg'), (?, 0, 'b.mp4')",
+                post, reply);
+        report("bob", post);
+        distribute();
+        review.decide("ann", taskId(), Decision.DELETE, null);
+
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM publications", Integer.class));
+        assertEquals(List.of("a.jpg", "b.mp4"),
+                jdbc.queryForList("SELECT file_id FROM deleted_files ORDER BY file_id", String.class));
+        assertEquals("DELETED", onlyTask().get("status"));
+        assertFalse(site.person("alex").orElseThrow().isBlocked());
+        jdbc.update("DELETE FROM deleted_files");
+    }
+
+    @Test
+    void blocking_DeletesThePost_AndCanBeLifted() {
+        appoint("ann");
+        report("bob", post("alex"));
+        distribute();
+        review.decide("ann", taskId(), Decision.BLOCK, BlockPeriod.WEEK);
+
+        assertEquals("BLOCKED", onlyTask().get("status"));
+        assertTrue(site.latestPosts("alex", 10).isEmpty());
+        assertTrue(site.person("alex").orElseThrow().isBlocked());
+        assertFalse(site.person("alex").orElseThrow().isBlockedForever());
+        review.block("ann", "alex", BlockPeriod.FOREVER, Reason.ABUSE);
+        review.block("ann", "alex", BlockPeriod.DAY, Reason.ABUSE);
+        assertTrue(site.person("alex").orElseThrow().isBlockedForever());
+        review.unblock("ann", "alex");
+        assertFalse(site.person("alex").orElseThrow().isBlocked());
+    }
+
+    @Test
+    void aTask_IsDecidedOnce_AndOnlyByItsAdministrator() {
+        appoint("ann");
+        report("bob", "alex");
+        distribute();
+        appoint("ben");
+        long task = taskId();
+
+        assertThrows(ResponseStatusException.class, () -> review.decide("ben", task, Decision.DISMISS, null));
+        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.DELETE, null));
+        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.BLOCK, null));
+        assertEquals("OPEN", onlyTask().get("status"), "a refused decision changes nothing");
+        review.decide("ann", task, Decision.DISMISS, null);
+        assertThrows(ResponseStatusException.class, () -> review.decide("ann", task, Decision.DISMISS, null));
+    }
+
+    @Test
+    void nobody_BlocksThemselves_OrSomeoneWhoIsNotThere() {
+        assertThrows(ResponseStatusException.class, () -> review.block("ann", "ann", BlockPeriod.DAY, Reason.SPAM));
+        assertThrows(ResponseStatusException.class, () -> review.block("ann", "nobody", BlockPeriod.DAY, Reason.SPAM));
+    }
+}

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialPath Admin</title>
+    <link rel="icon" type="image/png" sizes="16x16" href="/pictures/icon-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/pictures/icon-32.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="/pictures/icon-48.png">
+    <link rel="stylesheet" href="/style/admin.css">
+</head>
+<body>
+<header class="header" th:fragment="header">
+    <a class="brand" href="/">SocialPath <span>Admin</span></a>
+    <nav th:if="${me != null}">
+        <a class="btn btn-header" href="/" th:text="'Tasks: ' + ${taskCount}"></a>
+        <a class="btn btn-header" href="/appeals" th:text="'Appeals: ' + ${appealCount}"></a>
+        <a class="btn btn-header" href="/users">Users</a>
+    </nav>
+    <form method="post" th:if="${me != null}" th:action="@{/logout}">
+        <span class="who" th:text="${me.name}"></span>
+        <button class="btn btn-header" type="submit">Log out</button>
+    </form>
+</header>
+</body>
+</html>

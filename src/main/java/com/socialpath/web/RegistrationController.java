@@ -112,7 +112,7 @@ public class RegistrationController {
         Outcome outcome = registration.confirm(sent.get(), code,
                 ServletUriComponentsBuilder.fromContextPath(request).toUriString());
         if (outcome == Outcome.CONFIRMED) {
-            return signIn.complete(sent.get().getUserLogin(), request, response);
+            return signIn.complete(userService.findByLogin(sent.get().getUserLogin()), request, response);
         }
         return showConfirmation(sent.get(), model, PhoneCodeMessages.of(outcome, sent.get()));
     }

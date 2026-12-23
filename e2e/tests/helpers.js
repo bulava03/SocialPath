@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect } from "@playwright/test";
 
 export const PASSWORD = "password123";
@@ -209,4 +210,34 @@ export async function scrollUntil(page, count) {
         await scrollToEnd(page);
         return posts(page).count();
     }, { timeout: 15_000 }).toBe(count);
+}
+
+/** The administrators' server: another address, another sign-in. */
+export const ADMIN_URL = process.env.ADMIN_URL ?? "http://localhost:8091";
+
+/** Works on the list of administrators as the superadmin's program does: right in the database. */
+function changeAdmins(sql) {
+    execFileSync("docker", ["exec", "socialpath-e2e-mysql-1", "mysql", "-uroot", "-proot", "socialpath", "-e", sql],
+        { stdio: ["ignore", "ignore", "pipe"] });
+}
+
+/** Makes a user an administrator and returns their one-time code. */
+export function appointAdmin(login) {
+    const code = uniqueName("CODE").toUpperCase();
+    changeAdmins(`INSERT INTO site_admins (login, appointed_at) VALUES ('${login}', UTC_TIMESTAMP(6))
+        ON DUPLICATE KEY UPDATE appointed_at = UTC_TIMESTAMP(6);
+        INSERT IGNORE INTO admin_accounts (login) VALUES ('${login}');
+        UPDATE admin_accounts SET password = NULL, code_hash = SHA2('${code}', 256),
+            code_expires_at = UTC_TIMESTAMP(6) + INTERVAL 1 DAY WHERE login = '${login}'`);
+    return code;
+}
+
+export function removeAdmin(login) {
+    changeAdmins(`UPDATE site_admins SET removed_at = UTC_TIMESTAMP(6) WHERE login = '${login}'`);
+}
+
+/** Leaves no administrators and no tasks of other tests, which would crowd the pages. */
+export function resetAdministration() {
+    changeAdmins(`UPDATE site_admins SET removed_at = UTC_TIMESTAMP(6) WHERE active;
+        UPDATE review_tasks SET status = 'GONE' WHERE status = 'OPEN'`);
 }

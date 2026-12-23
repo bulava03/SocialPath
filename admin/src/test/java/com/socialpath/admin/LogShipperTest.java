@@ -1,17 +1,16 @@
-package com.socialpath;
+package com.socialpath.admin;
 
 import com.mongodb.MongoException;
 import com.mongodb.MongoTimeoutException;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
-import com.socialpath.log.Journal;
-import com.socialpath.log.LogShipper;
-import com.socialpath.log.LogStore;
+import com.socialpath.admin.log.Journal;
+import com.socialpath.admin.log.LogShipper;
+import com.socialpath.admin.log.LogStore;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.mongodb.MongoDBContainer;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -26,14 +25,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
 /** The way of the log from MySQL to MongoDB, with both of them real. */
-class LogShipperTest extends MySqlRepositoryTest {
-
-    private static final MongoDBContainer MONGO = new MongoDBContainer("mongo:8.0");
-
-    static {
-        // Removed by Testcontainers when the JVM exits.
-        MONGO.start();
-    }
+class LogShipperTest extends DatabaseTest {
 
     private MongoClient client;
     private LogStore store;

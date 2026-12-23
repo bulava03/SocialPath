@@ -1,9 +1,9 @@
-package com.socialpath.log;
+package com.socialpath.admin.log;
 
 import com.mongodb.MongoException;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -20,16 +20,20 @@ import java.util.stream.Collectors;
  * by their ids after MongoDB has confirmed exactly them; going by a date
  * would lose what was written earlier but committed later.
  */
-@Slf4j
 @Component
-@RequiredArgsConstructor
 public class LogShipper {
 
     private static final int PORTION = 500;
+    private static final Logger LOG = LoggerFactory.getLogger(LogShipper.class);
 
     private final JdbcTemplate jdbc;
     private final LogStore store;
     private boolean away;
+
+    public LogShipper(JdbcTemplate jdbc, LogStore store) {
+        this.jdbc = jdbc;
+        this.store = store;
+    }
 
     private record Event(long id, Journal journal, Document document) {
     }
@@ -46,7 +50,7 @@ public class LogShipper {
         } catch (MongoException e) {
             // Once per outage: a round comes every few seconds.
             if (!away) {
-                log.warn("The log waits in MySQL, MongoDB does not take it: {}", e.getMessage());
+                LOG.warn("The log waits in MySQL, MongoDB does not take it: {}", e.getMessage());
             }
             away = true;
         }

@@ -72,14 +72,16 @@
     -fx-text-fill: -sp-text-muted;
 }
 
-.appointed, .removed {
-    -fx-min-width: 80px;
+.code {
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 22px;
     -fx-font-weight: bold;
-    -fx-text-fill: -sp-brand-active;
 }
 
-.removed {
-    -fx-text-fill: -sp-danger;
+.event {
+    -fx-min-width: 150px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -sp-brand-active;
 }
 
 .text-field {

@@ -21,8 +21,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # The log of the superadmin's actions. The site works without it as well:
-  # the log then waits in MySQL.
+  # The log of what the superadmin does. Without it the log waits in MySQL.
   mongo:
     image: mongo:8.0
     environment:
@@ -46,7 +45,7 @@ services:
       - "8025:8025"
 
   # Runs once before the site: updates the schema and creates the accounts of
-  # the site and the superadmin's program. Only it has the owners' passwords.
+  # the site, the administrators' server and the superadmin's program. Only it has the owners' passwords.
   setup:
     image: ${COMPOSE_PROJECT_NAME}-app
     pull_policy: never
@@ -58,8 +57,9 @@ services:
       DB_OWNER: root
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-root}
       DB_PASSWORD: ${DB_SITE_PASSWORD:-site-local-only}
+      DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:-admin-local-only}
       MONGO_OWNER_URI: mongodb://root:${MONGO_OWNER_PASSWORD:-root}@mongo:27017/?authSource=admin
-      MONGO_PASSWORD: ${MONGO_SITE_PASSWORD:-site-local-only}
+      MONGO_PASSWORD: ${MONGO_ADMIN_PASSWORD:-admin-local-only}
       # At least 16 characters. Not set, the superadmin's program cannot sign in.
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
     depends_on:
@@ -79,7 +79,6 @@ services:
       DB_PASSWORD: ${DB_SITE_PASSWORD:-site-local-only}
       # The schema is the business of the setup service.
       SPRING_FLYWAY_ENABLED: "false"
-      MONGO_URI: mongodb://socialpath_site:${MONGO_SITE_PASSWORD:-site-local-only}@mongo:27017/?authSource=socialpath_log&serverSelectionTimeoutMS=5000&connectTimeoutMS=5000
       MEDIA_DIR: /var/socialpath/media
       # Set to true for one start to convert avatars uploaded before avatar processing.
       AVATAR_CONVERT_ON_STARTUP: ${AVATAR_CONVERT_ON_STARTUP:-false}
@@ -106,6 +105,28 @@ services:
         condition: service_completed_successfully
       mailpit:
         condition: service_started
+
+  # The administrators' server: apart from the site in everything but the
+  # database, and open only to this computer. For others, put it behind a VPN
+  # or open an SSH tunnel to it; give it a host name of its own.
+  admin:
+    build:
+      context: .
+      dockerfile: admin/Dockerfile
+    image: ${COMPOSE_PROJECT_NAME}-admin
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      DB_HOST: mysql
+      DB_USER: socialpath_admin
+      DB_PASSWORD: ${DB_ADMIN_PASSWORD:-admin-local-only}
+      MONGO_URI: mongodb://socialpath_admin:${MONGO_ADMIN_PASSWORD:-admin-local-only}@mongo:27017/?authSource=socialpath_log&serverSelectionTimeoutMS=5000&connectTimeoutMS=5000
+      MEDIA_DIR: /var/socialpath/media
+    volumes:
+      - media-data:/var/socialpath/media:ro
+    depends_on:
+      setup:
+        condition: service_completed_successfully
 
 volumes:
   mysql-data:

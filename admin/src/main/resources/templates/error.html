@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="narrow">
+    <div class="panel form">
+        <h1 th:text="${status == 404 ? 'Page not found' : (status == 403 ? 'Not allowed' : (status == 409 ? 'No longer your task' : 'Something went wrong'))}"></h1>
+        <p class="muted" th:text="${status == 403 ? 'The page may have been open for too long. Open it again and repeat.'
+            : (status == 409 ? 'It has been decided on or given to someone else.' : 'Please try again.')}"></p>
+        <a class="btn btn-primary" href="/">To the start page</a>
+    </div>
+</main>
+</body>
+</html>

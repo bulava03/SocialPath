@@ -1,0 +1,8 @@
+**/target/
+.git/
+e2e/
+desktop/
+superadmin/
+src/
+media/
+geoip/

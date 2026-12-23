@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <form class="search" method="get" action="/users">
+        <input name="login" aria-label="Login" placeholder="Login of a user" required autofocus th:value="${login}">
+        <button class="btn btn-primary" type="submit">Find</button>
+    </form>
+
+    <p class="panel empty" th:if="${login != null and person == null}">Nobody has this login.</p>
+    <th:block th:if="${person != null}">
+        <div class="panel task">
+            <div class="head">
+                <img th:replace="~{parts :: avatar(${person})}">
+                <div>
+                    <strong th:text="${person.name}"></strong> <span class="muted" th:text="${person.login}"></span>
+                    <p class="muted" th:text="${!person.blocked ? 'Not blocked' : (person.blockedForever ? 'Blocked'
+                        : 'Blocked until ' + #temporals.format(person.blockedUntil, 'dd.MM.yyyy HH:mm') + ' UTC')}"></p>
+                </div>
+            </div>
+            <div class="actions" th:if="${person.login != me.login}">
+                <form method="post" th:if="${person.blocked}" th:action="@{/users/{login}/unblock(login=${person.login})}">
+                    <button class="btn btn-soft">Unblock</button>
+                </form>
+                <form method="post" th:unless="${person.blocked}" th:action="@{/users/{login}/block(login=${person.login})}">
+                    <select th:replace="~{parts :: reasons}"></select>
+                    <select th:replace="~{parts :: periods}"></select>
+                    <button class="btn btn-danger">Block</button>
+                </form>
+            </div>
+        </div>
+
+        <th:block th:unless="${#lists.isEmpty(decisions)}">
+            <h2 class="title">Decisions</h2>
+            <div class="panel task">
+                <div class="related" th:each="decision : ${decisions}">
+                    <div th:replace="~{parts :: decision(${decision})}"></div>
+                </div>
+            </div>
+        </th:block>
+
+        <h2 class="title">Latest posts and comments</h2>
+        <article class="panel task" th:each="post : ${posts}">
+            <p class="muted" th:text="${post.place + ', ' + #temporals.format(post.createdAt, 'dd.MM.yyyy HH:mm')}"></p>
+            <div th:replace="~{parts :: post(${post})}"></div>
+            <div class="actions">
+                <form method="post" th:action="@{/users/{login}/posts/{id}/delete(login=${person.login},id=${post.id})}">
+                    <select th:replace="~{parts :: reasons}"></select>
+                    <button class="btn btn-danger">Delete</button>
+                </form>
+            </div>
+        </article>
+        <p class="panel empty" th:if="${#lists.isEmpty(posts)}">Nothing published.</p>
+    </th:block>
+</main>
+</body>
+</html>

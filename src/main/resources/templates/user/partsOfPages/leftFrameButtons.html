@@ -29,4 +29,7 @@
             <button id="submitRemove" class="leftFrameButton" onclick="removeFromFriends()">Remove from friends</button>
         </div>
     </div>
+
+    <button type="button" class="btn btn-ghost report-user" th:if="${user.Login != author.Login}"
+            th:data-report="@{/reports/user/{login}(login=${user.login})}">Report user</button>
 </html>

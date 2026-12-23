@@ -67,8 +67,6 @@ public class SecurityUser implements UserDetails {
     }
 
     public static UserDetails fromUser(User user) {
-        boolean isActive = user.getBan() == null
-                || !user.getBan().isAfter(java.time.LocalDateTime.now());
-        return new SecurityUser(user, List.of(new SimpleGrantedAuthority("ROLE_USER")), isActive);
+        return new SecurityUser(user, List.of(new SimpleGrantedAuthority("ROLE_USER")), !user.isBlocked());
     }
 }
