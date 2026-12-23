@@ -10,12 +10,13 @@ import java.util.function.Function;
 /** A report or a decision in a list. */
 class EntryCard extends VBox {
 
-    private static final double WIDTH = 640;
+    static final double WIDTH = 640;
 
     EntryCard(Node title, String reason, Instant at) {
         super(8);
         getStyleClass().add("entry");
-        getChildren().addAll(title, Ui.label(reason + " · " + Ui.dateTime(at), "form-hint"));
+        getChildren().addAll(title, Ui.label(reason == null ? Ui.dateTime(at) : reason + " · " + Ui.dateTime(at),
+                "form-hint"));
     }
 
     void quote(String text) {

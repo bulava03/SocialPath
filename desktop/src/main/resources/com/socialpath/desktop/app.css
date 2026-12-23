@@ -812,3 +812,79 @@
     -fx-background-color: -sp-surface-sunken;
     -fx-background-radius: 12px;
 }
+
+.entry.unread {
+    -fx-border-color: -sp-brand;
+    -fx-border-radius: 12px;
+}
+
+.bell-icon {
+    -fx-fill: transparent;
+    -fx-stroke: -sp-header-ink;
+    -fx-stroke-width: 1.8px;
+    -fx-scale-x: 0.85;
+    -fx-scale-y: 0.85;
+}
+
+.bell-count {
+    -fx-min-width: 18px;
+    -fx-alignment: center;
+    -fx-padding: 0 5px;
+    -fx-background-color: -sp-danger;
+    -fx-background-radius: 9px;
+    -fx-text-fill: -sp-text-on-danger;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+/* ---------- a blocked account ---------- */
+.button.header-link {
+    -fx-padding: 6px 10px;
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-text-fill: -sp-header-ink;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.button.header-link:hover {
+    -fx-underline: true;
+}
+
+.block-panel {
+    -fx-padding: 18px 20px;
+    -fx-background-radius: 12px;
+    -fx-border-radius: 12px;
+    -fx-border-width: 2px;
+    -fx-border-color: transparent;
+}
+
+.block-panel.temporary {
+    -sp-block-ink: -sp-brand-active;
+    -fx-background-color: -sp-brand-soft;
+}
+
+.block-panel.permanent {
+    -sp-block-ink: -sp-danger;
+    -fx-background-color: -sp-danger-soft;
+}
+
+.block-panel.final {
+    -fx-border-color: -sp-block-ink;
+}
+
+.block-icon {
+    -fx-fill: transparent;
+    -fx-stroke: -sp-block-ink;
+    -fx-stroke-width: 2px;
+}
+
+.block-title {
+    -fx-text-fill: -sp-block-ink;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.block-panel .entry-quote {
+    -fx-border-color: transparent transparent transparent -sp-block-ink;
+}

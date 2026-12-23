@@ -1,6 +1,7 @@
 package com.socialpath.desktop.ui;
 
 import com.socialpath.desktop.api.AccountApi;
+import com.socialpath.desktop.api.AccountBlockedException;
 import com.socialpath.desktop.api.ApiClient;
 import com.socialpath.desktop.api.ApiException;
 import com.socialpath.desktop.api.GroupsApi;
@@ -24,6 +25,7 @@ class Session {
     private final BackgroundTasks tasks;
     private final Consumer<String> browser;
     private final Runnable onEnded;
+    private final Runnable onBlocked;
     private final PeopleApi people;
     private final PostsApi posts;
     private final GroupsApi groups;
@@ -35,12 +37,14 @@ class Session {
     private ThemeKeeper themes;
     private boolean ended;
 
-    Session(ApiClient client, UserSummary user, BackgroundTasks tasks, Consumer<String> browser, Runnable onEnded) {
+    Session(ApiClient client, UserSummary user, BackgroundTasks tasks, Consumer<String> browser, Runnable onEnded,
+            Runnable onBlocked) {
         this.client = client;
         this.user = new SimpleObjectProperty<>(user);
         this.tasks = tasks;
         this.browser = browser;
         this.onEnded = onEnded;
+        this.onBlocked = onBlocked;
         people = new PeopleApi(client);
         posts = new PostsApi(client);
         groups = new GroupsApi(client);
@@ -70,6 +74,11 @@ class Session {
             if (error instanceof ApiException refused && refused.getStatus() == ApiClient.UNAUTHORIZED) {
                 end();
                 onEnded.run();
+                return;
+            }
+            if (error instanceof AccountBlockedException) {
+                end();
+                onBlocked.run();
                 return;
             }
             onError.accept(Ui.messageOf(error));

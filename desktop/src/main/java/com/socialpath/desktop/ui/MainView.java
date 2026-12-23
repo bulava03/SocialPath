@@ -26,12 +26,14 @@ class MainView extends BorderPane {
 
     private final Session session;
     private final Navigator navigator;
+    private final Bell bell;
     private List<MenuItem> moderation = List.of();
 
     MainView(Session session, Runnable onSignOut) {
         this.session = session;
         getStyleClass().add("page");
         navigator = new Navigator(session, this::setCenter);
+        bell = new Bell(session, navigator);
         setTop(header(onSignOut));
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (BACK.match(event)) {
@@ -61,7 +63,7 @@ class MainView extends BorderPane {
         Hyperlink brand = Ui.link("SocialPath", navigator::home);
         brand.getStyleClass().add("brand");
 
-        HBox header = new HBox(8, back, reload, brand, Ui.spacer(), menu(onSignOut));
+        HBox header = new HBox(8, back, reload, brand, Ui.spacer(), bell, menu(onSignOut));
         header.getStyleClass().add("page-header");
         return header;
     }
@@ -92,7 +94,7 @@ class MainView extends BorderPane {
         session.run(session.moderation()::overview, there -> {
             List<MenuItem> items = new ArrayList<>();
             if (there.decisions()) {
-                items.add(item("Administrators' decisions", navigator::openDecisions));
+                items.add(item("Administrators' decisions", () -> navigator.openDecisions(null)));
             }
             if (there.reports()) {
                 items.add(item("My reports", navigator::openReports));
@@ -110,6 +112,7 @@ class MainView extends BorderPane {
     }
 
     void close() {
+        bell.close();
         session.end();
         navigator.close();
     }
