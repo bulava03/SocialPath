@@ -65,7 +65,7 @@ public class ReviewService {
         if (decision == Decision.DELETE && task.publicationId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "There is no post to delete");
         }
-        tasks.close(taskId, decision.status());
+        tasks.close(taskId, decision.status(), decision == Decision.DISMISS ? "DISMISSED" : "ACTION_TAKEN");
         Reason reason = tasks.mainReason(taskId);
         if (decision == Decision.DISMISS) {
             log.action(admin, "DISMISS", about(task.userLogin(), taskId, reason).append("post", task.publicationId()));

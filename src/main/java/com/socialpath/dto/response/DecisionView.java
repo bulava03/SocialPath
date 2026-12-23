@@ -15,7 +15,9 @@ import java.time.LocalDateTime;
  * @param conclusion the administrators' answer, or null while there is none
  * @param restorableUntil until when the deleted post can still be put back, in
  *                        UTC, or null when it is back or cannot be
+ * @param moot whether the deleted comment has lost its place for good, so the
+ *             decision cannot be appealed against and an appeal is closed
  */
 public record DecisionView(long id, String title, String reason, String postText, LocalDateTime madeAt,
-                           String appeal, boolean mistaken, String conclusion, LocalDateTime restorableUntil) {
+                           String appeal, boolean mistaken, String conclusion, LocalDateTime restorableUntil, boolean moot) {
 }

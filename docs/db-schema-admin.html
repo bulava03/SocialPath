@@ -7,9 +7,9 @@
 const T={
  users:{x:40,y:30,ref:1,cols:[["login","PK"],["ban"],["…"]],note:"the site's table; ban is the end of the longest block"},
  publications:{x:40,y:190,ref:1,cols:[["id","PK"],["…"]],note:"the site's table"},
- reports:{x:380,y:30,cols:[["id","PK"],["kind"],["task_id","FK"],["user_login","FK"],["publication_id","FK"],["reporter_login","FK"],["reason, comment"],["created_at"]],note:"written by the site"},
+ reports:{x:380,y:30,cols:[["id","PK"],["kind"],["task_id","FK"],["user_login","FK"],["publication_id","FK"],["reporter_login","FK"],["reason, comment, created_at"],["post_ref, parent_ref"],["outcome, closed_at"]],note:"written by the site"},
  review_tasks:{x:720,y:30,cols:[["id","PK"],["kind, status"],["assignee_login","FK"],["user_login, publication_id","FK"],["open_publication","UK"],["open_user","UK"],["created_at, assigned_at, closed_at"]]},
- decisions:{x:720,y:290,cols:[["id","PK"],["task_id","FK"],["admin_login","FK"],["user_login","FK"],["overturned_by","FK"],["kind, reason"],["post_text"],["made_at, blocked_until, lifted_at"],["restorable_until"]]},
+ decisions:{x:720,y:290,cols:[["id","PK"],["task_id","FK"],["admin_login","FK"],["user_login","FK"],["overturned_by","FK"],["kind, reason"],["post_text"],["made_at, blocked_until, lifted_at"],["restorable_until, parent_ref, moot_at"]]},
  appeals:{x:380,y:330,cols:[["id","PK"],["decision_id","FK UK"],["assignee_login","FK"],["text"],["status, conclusion"],["created_at, assigned_at, closed_at"]]},
  site_admins:{x:1060,y:100,cols:[["login","PK FK"],["appointed_at, removed_at"],["active"]],note:"login refers to users"},
  admin_accounts:{x:1060,y:300,cols:[["login","PK FK"],["password"],["code_hash, code_expires_at"],["failed_attempts, locked_until"],["has_password"]]},

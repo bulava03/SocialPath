@@ -62,7 +62,7 @@ public class TaskStore {
     List<NewReport> newReports() {
         return jdbc.sql("""
                 SELECT id, kind, publication_id, user_login FROM reports
-                WHERE task_id IS NULL AND (publication_id IS NOT NULL OR kind = 'USER') ORDER BY id
+                WHERE task_id IS NULL AND outcome IS NULL AND (publication_id IS NOT NULL OR kind = 'USER') ORDER BY id
                 """).query(NewReport.class).list();
     }
 
@@ -82,12 +82,31 @@ public class TaskStore {
         jdbc.sql("UPDATE reports SET task_id = ? WHERE id = ?").params(task, report.id()).update();
     }
 
-    /** Closes the tasks about posts that somebody has deleted meanwhile. */
-    void closeGone() {
+    /**
+     * Closes the reports about posts that are gone, each with its reason. An
+     * administrator may have deleted the post on another occasion; otherwise
+     * it is gone by itself, or with something above it.
+     */
+    void closeReportsOfGonePosts() {
         jdbc.sql("""
-                UPDATE review_tasks SET status = 'GONE', closed_at = ?
-                WHERE status = 'OPEN' AND kind = 'PUBLICATION' AND publication_id IS NULL
+                UPDATE reports r SET closed_at = ?, outcome = CASE
+                    WHEN r.post_ref IN (SELECT MIN(x.id) FROM deleted_publications x GROUP BY x.decision_id)
+                        THEN 'ACTION_TAKEN'
+                    WHEN r.post_ref IN (SELECT x.id FROM deleted_publications x) THEN 'PARENT_GONE'
+                    WHEN r.parent_ref IS NOT NULL AND r.parent_ref NOT IN (SELECT id FROM publications WHERE id = r.parent_ref)
+                        THEN 'PARENT_GONE'
+                    ELSE 'POST_GONE' END
+                WHERE r.outcome IS NULL AND r.kind = 'PUBLICATION' AND r.publication_id IS NULL
                 """).param(now()).update();
+    }
+
+    /**
+     * Finds the open tasks whose post is gone.
+     * @return the tasks
+     */
+    List<Long> gone() {
+        return jdbc.sql("SELECT id FROM review_tasks WHERE status = 'OPEN' AND kind = 'PUBLICATION' AND publication_id IS NULL")
+                .query(Long.class).list();
     }
 
     /**
@@ -139,7 +158,15 @@ public class TaskStore {
                 .params(admin, admin == null ? null : now(), id).update();
     }
 
-    void close(long id, String status) {
+    /**
+     * Closes a task and its reports.
+     * @param id the task
+     * @param status how it ended
+     * @param outcome what the reporters are told; those already told something else keep it
+     */
+    void close(long id, String status, String outcome) {
+        jdbc.sql("UPDATE reports SET outcome = ?, closed_at = ? WHERE task_id = ? AND outcome IS NULL")
+                .params(outcome, now(), id).update();
         jdbc.sql("UPDATE review_tasks SET status = ?, closed_at = ? WHERE id = ?").params(status, now(), id).update();
     }
 

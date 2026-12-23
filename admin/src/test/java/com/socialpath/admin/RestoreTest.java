@@ -1,6 +1,7 @@
 package com.socialpath.admin;
 
 import com.socialpath.admin.review.AppealService;
+import com.socialpath.admin.review.BlockPeriod;
 import com.socialpath.admin.review.DecisionStore;
 import com.socialpath.admin.review.DecisionView;
 import com.socialpath.admin.review.DeletedPostsCleaner;
@@ -136,14 +137,52 @@ class RestoreTest extends DatabaseTest {
     }
 
     @Test
-    void aComment_WhosePostItsAuthorHasDeleted_StaysDeleted() {
+    void whenThePostAboveIsGone_TheAppealIsClosed_AndNothingIsKept() {
         long decision = delete(comment);
-        jdbc.update("CALL delete_thread(" + post + ")");
         appeal(decision);
-        overturn(List.of());
-        assertEquals(0, count("publications"));
-        assertTrue(decision("bob", decision).mistaken());
-        assertNull(decision("bob", decision).liftedAt());
+        cleaner.closeMoot();
+        assertEquals(1, appeals.countOpenAppeals("ben"));
+
+        jdbc.update("CALL delete_thread(" + post + ")");
+        cleaner.closeMoot();
+        assertEquals(0, appeals.countOpenAppeals("ben"));
+        assertEquals("CLOSED", jdbc.queryForObject("SELECT status FROM appeals", String.class));
+        assertTrue(decision("bob", decision).moot());
+        assertNull(decision("bob", decision).postText());
+        assertEquals(0, count("deleted_publications"));
+        assertEquals(List.of("decision", "appeal"), jdbc.queryForList("""
+                SELECT IF(details->>'$.appeal' IS NULL, 'decision', 'appeal') FROM log_outbox WHERE action = 'CLOSE'
+                    AND details->>'$.reason' = 'PARENT_GONE' ORDER BY id
+                """, String.class));
+    }
+
+    @Test
+    void whileThePostAboveCanComeBack_TheAppealWaits_AndIsClosedWithTheWholeChain() {
+        long small = delete(reply);
+        long middle = delete(comment);
+        long large = delete(post);
+        appeal(small);
+        cleaner.closeMoot();
+        assertFalse(decision("alex", small).moot());
+
+        // The post itself is nobody's reply: its own text stays for an appeal.
+        clock.move(Duration.ofDays(190));
+        cleaner.clean();
+        cleaner.closeMoot();
+        assertTrue(decision("alex", small).moot() && decision("bob", middle).moot());
+        assertFalse(decision("alex", large).moot());
+        assertEquals("Text", decision("alex", large).postText());
+        assertEquals(0, count("appeals WHERE status = 'OPEN'"));
+    }
+
+    @Test
+    void aBlock_FromTheSameCase_IsStillAppealedAgainst() {
+        delete(comment);
+        review.block("ann", "bob", BlockPeriod.FOREVER, Reason.SPAM);
+        appeal(decisions.about("bob").getFirst().id());
+        jdbc.update("CALL delete_thread(" + post + ")");
+        cleaner.closeMoot();
+        assertEquals(1, appeals.countOpenAppeals("ben"));
     }
 
     @Test
@@ -156,11 +195,20 @@ class RestoreTest extends DatabaseTest {
         clock.move(Duration.ofDays(20));
         cleaner.clean();
         assertFalse(decision("alex", decision).isRestorable());
-        assertNull(decision("alex", decision).postText());
         assertEquals(0, count("deleted_publications") + count("deleted_publication_media"));
         assertEquals(3, count("deleted_files WHERE expired"));
         assertThrows(ResponseStatusException.class, () -> review.restorePost("ann", "alex", decision));
         assertEquals(0, count("log_outbox WHERE details LIKE '%Text%'"), "nor is the text left in the log");
+
+        // The text stays while the decision can be appealed against, and until the answer.
+        assertEquals("Text", decision("alex", decision).postText());
+        appeal(decision);
+        cleaner.clean();
+        assertEquals("Text", appeals.openAppeals("ben").getFirst().decision().postText());
+        overturn(List.of());
+        cleaner.clean();
+        assertNull(decision("alex", decision).postText());
+        assertTrue(decision("alex", decision).mistaken());
     }
 
     @Test

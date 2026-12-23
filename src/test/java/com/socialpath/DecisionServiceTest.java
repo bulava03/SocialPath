@@ -83,6 +83,14 @@ class DecisionServiceTest extends MySqlRepositoryTest {
     }
 
     @Test
+    void aDecisionWithoutASubject_CannotBeAppealedAgainst() {
+        long decision = block("NULL", "NULL");
+        jdbc.update("UPDATE decisions SET moot_at = NOW(6)");
+        assertTrue(only().moot());
+        assertThrows(IllegalArgumentException.class, () -> decisions.appeal("alex", decision, "Still"));
+    }
+
+    @Test
     void appeals_ThatMakeNoSense_AreRefused() {
         long decision = block("NULL", "NULL");
         assertThrows(ResourceNotFoundException.class, () -> decisions.appeal("bob", decision, "Not mine"));

@@ -29,13 +29,17 @@
                th:text="'It can be restored until ' + ${#temporals.format(decision.restorableUntil, 'dd.MM.yyyy')} + ', if the decision turns out to be mistaken.'"></p>
 
             <p class="decision-appeal" th:if="${decision.appeal != null}"><strong>Your appeal:</strong> <span th:text="${decision.appeal}"></span></p>
-            <p class="form-notice" th:if="${decision.appeal != null and decision.conclusion == null}">The appeal is being considered.</p>
+            <p class="form-notice" th:if="${decision.appeal != null and decision.conclusion == null and !decision.moot}">The appeal is being considered.</p>
+            <div class="decision-answer" th:if="${decision.moot and decision.conclusion == null}">
+                <strong th:text="${decision.appeal != null} ? 'The appeal is closed.' : 'This cannot be appealed against any more.'"></strong>
+                <p>The post or comment yours was under has been deleted, so there is nothing to restore.</p>
+            </div>
             <div class="decision-answer" th:if="${decision.conclusion != null}">
                 <strong th:text="${decision.mistaken} ? 'The decision was mistaken.' : 'The decision was right.'"></strong>
                 <p th:text="${decision.conclusion}"></p>
             </div>
 
-            <details th:if="${decision.appeal == null and !decision.mistaken}" th:open="${failedId == decision.id}">
+            <details th:if="${decision.appeal == null and !decision.mistaken and !decision.moot}" th:open="${failedId == decision.id}">
                 <summary class="btn btn-soft">Appeal</summary>
                 <form class="form-stack" method="post" th:action="@{/decisions/{id}/appeal(id=${decision.id})}">
                     <label class="name" th:for="'text-' + ${decision.id}">Why is the decision wrong?</label>

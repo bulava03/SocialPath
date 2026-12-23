@@ -68,7 +68,8 @@ yourself. A theme chosen in one version is there in the other.
   can't play (MOV, AVI, MKV, …) are converted to MP4 by ffmpeg in a
   background queue.
 - **Search** — one search box for people and groups.
-- **Reports and appeals** — users report posts, comments and people. The
+- **Reports and appeals** — users report posts, comments and people, and
+  follow what has become of their reports. The
   administrators' decisions about a user are listed with their reasons, and
   each can be appealed against, also when a block is already over.
 
@@ -223,8 +224,12 @@ SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
 - **Restoring** — a post deleted by an administrator is kept aside, with its
   replies and files, for six months (`DELETED_POSTS_KEPT`). It comes back
   exactly as it was when an appeal is satisfied, or when an administrator
-  notices the mistake. After that everything is deleted for good, unless an
-  appeal is still open. What users delete themselves is deleted at once.
+  notices the mistake. After that it is deleted for good, unless an appeal is
+  still open; only the text stays while the decision can be appealed against.
+  What users delete themselves is deleted at once.
+- **Lost subject** — when the post above a deleted comment is gone for good,
+  there is no place to restore the comment to. The appeal is then closed with
+  this reason, and so are open reports about posts that are gone.
 - **Appeals** — considered by another administrator than the one who
   decided. They see the whole chain of decisions about the user and can
   overturn several at once. Every answer has a written conclusion, which the

@@ -77,9 +77,10 @@ public class DecisionStore {
     void deletePost(String admin, Post post, Long task, Reason reason) {
         KeyHolder decision = new GeneratedKeyHolder();
         jdbc.sql("""
-                INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, post_text, made_at, restorable_until)
-                VALUES ('DELETE_POST', ?, ?, ?, ?, ?, ?, ?)
-                """).params(post.author(), admin, task, reason.name(), post.text(), now(), now().plus(kept))
+                INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, post_text, made_at,
+                    restorable_until, parent_ref)
+                VALUES ('DELETE_POST', ?, ?, ?, ?, ?, ?, ?, ?)
+                """).params(post.author(), admin, task, reason.name(), post.text(), now(), now().plus(kept), post.parentId())
                 .update(decision);
         jdbc.sql("CALL archive_thread(?, ?)").params(post.id(), Objects.requireNonNull(decision.getKey()).longValue())
                 .query(String.class).list();
@@ -116,8 +117,66 @@ public class DecisionStore {
                 """).param(now()).query(Long.class).list();
     }
 
+    /**
+     * Deletes a kept post and its files for good. Its text stays with the decision.
+     * @param decision the decision it was deleted with
+     */
     void purgePost(long decision) {
         jdbc.sql("CALL purge_thread(?)").param(decision).update();
+    }
+
+    /**
+     * Finds the decisions whose post cannot be put back any more and whose
+     * appeal has been answered: nobody needs the text now.
+     * @return the decisions
+     */
+    List<Long> settled() {
+        return jdbc.sql("""
+                SELECT d.id FROM decisions d JOIN appeals p ON p.decision_id = d.id
+                WHERE d.kind = 'DELETE_POST' AND d.post_text IS NOT NULL AND d.lifted_at IS NULL AND p.status <> 'OPEN'
+                    AND NOT EXISTS (SELECT 1 FROM deleted_publications x WHERE x.decision_id = d.id)
+                """).query(Long.class).list();
+    }
+
+    void forgetText(long decision) {
+        jdbc.sql("CALL forget_post(?)").param(decision).update();
+    }
+
+    /**
+     * A decision that is about nothing any more.
+     * @param id the decision
+     * @param userLogin whose comment it was
+     * @param appealId its open appeal, or null
+     */
+    record Moot(long id, String userLogin, Long appealId) {
+    }
+
+    /**
+     * Finds the deleted comments that have lost their place for good: what
+     * they answered is neither on the site nor kept to be put back.
+     * @return the decisions they were deleted with
+     */
+    List<Moot> moot() {
+        return jdbc.sql("""
+                SELECT d.id, d.user_login, p.id AS appeal_id FROM decisions d
+                LEFT JOIN appeals p ON p.decision_id = d.id AND p.status = 'OPEN'
+                WHERE d.kind = 'DELETE_POST' AND d.moot_at IS NULL AND d.lifted_at IS NULL AND d.parent_ref IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM publications x WHERE x.id = d.parent_ref)
+                    AND NOT EXISTS (SELECT 1 FROM deleted_publications x WHERE x.id = d.parent_ref)
+                """).query(Moot.class).list();
+    }
+
+    /**
+     * Closes a decision that is about nothing any more, with its appeal, and
+     * deletes what was kept for them.
+     * @param decision the decision
+     */
+    void closeMoot(long decision) {
+        jdbc.sql("UPDATE decisions SET moot_at = ? WHERE id = ?").params(now(), decision).update();
+        jdbc.sql("UPDATE appeals SET status = 'CLOSED', closed_at = ? WHERE decision_id = ? AND status = 'OPEN'")
+                .params(now(), decision).update();
+        purgePost(decision);
+        forgetText(decision);
     }
 
     void addBlock(String admin, String user, Long task, Reason reason, LocalDateTime until) {
@@ -186,7 +245,7 @@ public class DecisionStore {
                 row.getObject("task_id", Long.class), Reason.valueOf(row.getString("reason")), row.getString("post_text"),
                 time(row, "made_at"), until, time(row, "lifted_at"), row.getObject("overturned_by") != null,
                 row.getString("appeal"), row.getString("conclusion"), until != null && !until.isAfter(now()),
-                row.getBoolean("kept") ? time(row, "restorable_until") : null, site.deletedMedia(row.getLong("id")));
+                row.getBoolean("kept") ? time(row, "restorable_until") : null, row.getObject("moot_at") != null, site.deletedMedia(row.getLong("id")));
     }
 
     private static LocalDateTime time(ResultSet row, String column) throws SQLException {

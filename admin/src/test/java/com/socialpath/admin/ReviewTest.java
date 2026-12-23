@@ -53,8 +53,9 @@ class ReviewTest extends DatabaseTest {
     }
 
     private void report(String reporter, long post) {
-        jdbc.update("INSERT INTO reports (kind, publication_id, user_login, reporter_login, reason, comment, created_at) "
-                + "SELECT 'PUBLICATION', id, author_login, ?, 'SPAM', 'Again', NOW(6) FROM publications WHERE id = ?",
+        jdbc.update("INSERT INTO reports (kind, publication_id, post_ref, parent_ref, user_login, reporter_login, reason, "
+                + "comment, created_at) SELECT 'PUBLICATION', id, id, parent_id, author_login, ?, 'SPAM', 'Again', NOW(6) "
+                + "FROM publications WHERE id = ?",
                 reporter, post);
     }
 
@@ -178,6 +179,55 @@ class ReviewTest extends DatabaseTest {
 
         assertEquals("ann", onlyTask().get("assignee_login"));
         assertEquals(3, review.openTasks("ann").getFirst().reports().size());
+    }
+
+    private String outcomeFor(String reporter) {
+        return jdbc.queryForObject("SELECT outcome FROM reports WHERE reporter_login = ?", String.class, reporter);
+    }
+
+    @Test
+    void reports_AreClosedWithTheReason() {
+        appoint("ann");
+        long post = post("alex");
+        long comment = post("carol", post);
+        report("bob", comment);
+        distribute();
+        assertNull(outcomeFor("bob"));
+        // Not made into a task yet when the whole thread goes.
+        report("ben", comment);
+        jdbc.update("CALL delete_thread(" + post + ")");
+        distribute();
+        assertEquals("PARENT_GONE", outcomeFor("bob"));
+        assertEquals("PARENT_GONE", outcomeFor("ben"));
+
+        jdbc.update("DELETE FROM reports");
+        long own = post("alex");
+        long under = post("carol", own);
+        report("bob", under);
+        distribute();
+        jdbc.update("CALL delete_thread(" + under + ")");
+        distribute();
+        assertEquals("POST_GONE", outcomeFor("bob"));
+    }
+
+    @Test
+    void reports_LearnWhatWasDecided() {
+        appoint("ann");
+        report("bob", post("alex"));
+        distribute();
+        review.decide("ann", review.openTasks("ann").getFirst().id(), Decision.DISMISS, null);
+        assertEquals("DISMISSED", outcomeFor("bob"));
+
+        jdbc.update("DELETE FROM reports");
+        long post = post("alex");
+        report("bob", post);
+        report("carol", post("ben", post));
+        distribute();
+        // Deleted from the user's page, not on the task: the comment goes along.
+        review.deletePost("ann", post, Reason.SPAM);
+        distribute();
+        assertEquals("ACTION_TAKEN", outcomeFor("bob"));
+        assertEquals("PARENT_GONE", outcomeFor("carol"));
     }
 
     // ---------- decisions ----------

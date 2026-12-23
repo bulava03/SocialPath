@@ -53,6 +53,19 @@ public class ActionLog {
                 new Document(what, id).append("user", user).append("from", from).append("to", to));
     }
 
+    /**
+     * Writes down that something was closed without a decision; in the transaction as well.
+     * @param what "task", "appeal" or "decision"
+     * @param id its id
+     * @param user who it is about
+     * @param reason why
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void closed(String what, long id, String user, String reason) {
+        write(Journal.TASK_ASSIGNMENTS, null, "CLOSE",
+                new Document(what, id).append("user", user).append("reason", reason));
+    }
+
     private void write(Journal journal, String actor, String action, Document details) {
         jdbc.sql("""
                 INSERT INTO log_outbox (event_id, journal, happened_at, actor, action, details)

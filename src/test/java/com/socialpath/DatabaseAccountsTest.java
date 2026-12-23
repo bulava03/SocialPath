@@ -70,7 +70,7 @@ class DatabaseAccountsTest extends MigrationTest {
         refused(site, "SELECT * FROM site_admins", "SELECT * FROM admin_accounts", "SELECT * FROM admin_sessions",
                 "SELECT * FROM log_outbox", "SELECT * FROM review_tasks", "SELECT * FROM deleted_publications", "CALL restore_thread(1)", "SELECT task_id FROM reports",
                 "SELECT admin_login FROM decisions", "UPDATE decisions SET lifted_at = NOW(6)", "DELETE FROM decisions",
-                "SELECT assignee_login FROM appeals", "UPDATE appeals SET status = 'OVERTURNED'", "DELETE FROM reports", "UPDATE reports SET reason = 'SPAM'", "DELETE FROM log_outbox",
+                "SELECT assignee_login FROM appeals", "UPDATE appeals SET status = 'OVERTURNED'", "DELETE FROM reports", "UPDATE reports SET reason = 'SPAM'", "UPDATE reports SET outcome = NULL", "DELETE FROM log_outbox",
                 "INSERT INTO admin_accounts (login, password) VALUES ('anna', 'hash')",
                 "INSERT INTO site_admins (login, appointed_at) VALUES ('anna', NOW(6))",
                 "UPDATE site_admins SET removed_at = NULL",
@@ -104,6 +104,7 @@ class DatabaseAccountsTest extends MigrationTest {
                 "SELECT password FROM users", "SELECT email FROM users", "UPDATE users SET password = 'x'",
                 "SELECT * FROM user_sessions",
                 "UPDATE publications SET text = 'x'", "DELETE FROM reports", "DELETE FROM decisions",
+                "UPDATE decisions SET post_text = 'x'", "UPDATE reports SET comment = 'x'",
                 "DELETE FROM publications", "INSERT INTO publications (author_login, created_at) VALUES ('anna', NOW(6))",
                 "UPDATE deleted_publications SET text = 'x'",
                 "UPDATE decisions SET admin_login = NULL", "UPDATE appeals SET text = 'x'", "CREATE TABLE another (id INT)");

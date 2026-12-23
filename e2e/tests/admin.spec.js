@@ -100,6 +100,44 @@ test("a reported post is deleted with its photo, and comes back after an appeal"
     await Promise.all([author, reader, first, second].map(session => session.close()));
 });
 
+test("when the post above is deleted, the report and the appeal about its comment are closed", async ({ browser }) => {
+    test.slow();
+    const owner = await newUserSession(browser);
+    const commenter = await newUserSession(browser);
+    const reader = await newUserSession(browser);
+    const { id } = await (await owner.page.request.post("/comments/addUserPublication",
+        { multipart: { text: "Discussion" } })).json();
+    const comment = async text => (await (await commenter.page.request.post("/comments/addCommentUser",
+        { multipart: { idPublication: String(id), text } })).json()).id;
+    const words = `Rude there ${commenter.user.login}`;
+    await reportPost(reader, await comment("A rude comment"), words);
+    const waiting = await comment("Another comment");
+
+    const admin = await newAdmin(browser);
+    await (await task(admin.page, words)).getByRole("button", { name: "Delete post" }).click();
+    await reportPost(reader, waiting, "This one as well");
+    const { page } = commenter;
+    await page.goto("/decisions");
+    await page.getByText("Appeal", { exact: true }).click();
+    await page.getByLabel("Why is the decision wrong?").fill("It was a joke");
+    await page.getByRole("button", { name: "Send appeal" }).click();
+    await expect(page.getByText("The appeal is being considered.")).toBeVisible();
+
+    // Its author deletes the post with everything under it.
+    await owner.page.request.post("/comments/removeCommentUser", { form: { idComment: String(id) } });
+    await expect(async () => {
+        await page.goto("/decisions");
+        await expect(page.getByText("The appeal is closed.")).toBeVisible({ timeout: 500 });
+        await reader.page.goto("/reports");
+        await expect(reader.page.getByText("Closed: the post or comment it was under has been deleted"))
+            .toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.getByText("A rude comment")).toHaveCount(0);
+    await expect(reader.page.getByText("Measures have been taken")).toBeVisible();
+
+    await Promise.all([owner, commenter, reader, admin].map(session => session.close()));
+});
+
 test("a blocked user appeals, another administrator considers it and lifts the block", async ({ browser }) => {
     test.slow();
     const rude = await newUserSession(browser);
