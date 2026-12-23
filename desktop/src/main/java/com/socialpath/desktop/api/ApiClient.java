@@ -55,7 +55,7 @@ public class ApiClient {
     private record SignedIn(String token, UserSummary user) {
     }
 
-    private record Failure(String error, Confirmation confirmation) {
+    private record Failure(String error, Confirmation confirmation, String appealPass) {
     }
 
     /**
@@ -76,6 +76,15 @@ public class ApiClient {
         this.server = server;
         this.token = token;
         this.tokenListener = tokenListener;
+    }
+
+    /**
+     * A client for a user with a blocked account, who may only see the decisions about them.
+     * @param pass the pass that came instead of signing in; it is not saved
+     * @return the client
+     */
+    public ApiClient withPass(String pass) {
+        return new ApiClient(server, pass, changed -> { });
     }
 
     /**
@@ -268,6 +277,9 @@ public class ApiClient {
         Failure failure = read(response, Failure.class);
         if (failure.error() == null) {
             throw new ServerUnavailableException(NO_API);
+        }
+        if (failure.appealPass() != null) {
+            return new AccountBlockedException(response.statusCode(), failure.error(), failure.appealPass());
         }
         return failure.confirmation() == null ? new ApiException(response.statusCode(), failure.error())
                 : new ConfirmationRequiredException(response.statusCode(), failure.error(), failure.confirmation());

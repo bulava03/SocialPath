@@ -15,6 +15,9 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** The window of a signed-in user: the header with the menu above the current page. */
 class MainView extends BorderPane {
 
@@ -23,6 +26,7 @@ class MainView extends BorderPane {
 
     private final Session session;
     private final Navigator navigator;
+    private List<MenuItem> moderation = List.of();
 
     MainView(Session session, Runnable onSignOut) {
         this.session = session;
@@ -74,7 +78,29 @@ class MainView extends BorderPane {
                 item("Settings", () -> navigator.openSecurity(SecurityTab.PASSWORD)),
                 item("Create a group", navigator::openNewGroup),
                 new SeparatorMenuItem(), item("Log out", onSignOut));
+        // Looked up anew each time, as a decision may be made or a report sent meanwhile.
+        menu.setOnShowing(event -> addModeration(menu));
+        addModeration(menu);
         return menu;
+    }
+
+    /**
+     * Adds the items most people never need, before the last ones: only when there is something behind them.
+     * @param menu the menu
+     */
+    private void addModeration(MenuButton menu) {
+        session.run(session.moderation()::overview, there -> {
+            List<MenuItem> items = new ArrayList<>();
+            if (there.decisions()) {
+                items.add(item("Administrators' decisions", navigator::openDecisions));
+            }
+            if (there.reports()) {
+                items.add(item("My reports", navigator::openReports));
+            }
+            menu.getItems().removeAll(moderation);
+            moderation = items;
+            menu.getItems().addAll(menu.getItems().size() - 2, items);
+        }, error -> { });
     }
 
     private static MenuItem item(String text, Runnable action) {

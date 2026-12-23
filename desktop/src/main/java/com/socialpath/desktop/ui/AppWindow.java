@@ -1,7 +1,9 @@
 package com.socialpath.desktop.ui;
 
+import com.socialpath.desktop.api.AccountBlockedException;
 import com.socialpath.desktop.api.ApiClient;
 import com.socialpath.desktop.api.ApiException;
+import com.socialpath.desktop.api.ModerationApi;
 import com.socialpath.desktop.api.RegistrationApi;
 import com.socialpath.desktop.api.ServerUnavailableException;
 import com.socialpath.desktop.api.ThemeApi;
@@ -14,6 +16,7 @@ import com.socialpath.desktop.settings.ServerAddress;
 import javafx.scene.Node;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -115,10 +118,38 @@ public class AppWindow extends StackPane {
             }
 
             @Override
+            public void blocked(AccountBlockedException block) {
+                AppWindow.this.blocked(block);
+            }
+
+            @Override
             public void signUp() {
                 AppWindow.this.signUp();
             }
         })));
+    }
+
+    /**
+     * Shows a user who cannot sign in what has been decided about them, and takes appeals.
+     * @param block the answer to signing in
+     */
+    private void blocked(AccountBlockedException block) {
+        ModerationApi api = new ModerationApi(client.withPass(block.getAppealPass()));
+        setDisable(true);
+        tasks.run(api::decisions, decisions -> {
+            setDisable(false);
+            FormMessage message = new FormMessage();
+            message.error(block.getMessage());
+            VBox list = DecisionList.of(decisions, api, (request, onSuccess, onError) -> tasks.run(() -> {
+                request.run();
+                return true;
+            }, done -> onSuccess.run(), error -> onError.accept(Ui.messageOf(error))), () -> blocked(block));
+            var back = Ui.link("Back to signing in", () -> signIn(null));
+            show(new GuestPage(WIDE, message, list, back));
+        }, error -> {
+            setDisable(false);
+            signIn(Ui.messageOf(error));
+        });
     }
 
     private void signUp() {

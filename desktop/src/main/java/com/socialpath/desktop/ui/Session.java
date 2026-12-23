@@ -4,6 +4,7 @@ import com.socialpath.desktop.api.AccountApi;
 import com.socialpath.desktop.api.ApiClient;
 import com.socialpath.desktop.api.ApiException;
 import com.socialpath.desktop.api.GroupsApi;
+import com.socialpath.desktop.api.ModerationApi;
 import com.socialpath.desktop.api.PeopleApi;
 import com.socialpath.desktop.api.PostsApi;
 import com.socialpath.desktop.api.RegistrationApi;
@@ -28,6 +29,7 @@ class Session {
     private final GroupsApi groups;
     private final AccountApi account;
     private final ThemeApi theme;
+    private final ModerationApi moderation;
     private final Images images;
     private final VideoFiles videos;
     private ThemeKeeper themes;
@@ -44,6 +46,7 @@ class Session {
         groups = new GroupsApi(client);
         account = new AccountApi(client);
         theme = new ThemeApi(client);
+        moderation = new ModerationApi(client);
         images = new Images(posts::image, tasks);
         videos = new VideoFiles(posts);
     }
@@ -131,6 +134,10 @@ class Session {
 
     ThemeApi theme() {
         return theme;
+    }
+
+    ModerationApi moderation() {
+        return moderation;
     }
 
     ThemeKeeper themes() {

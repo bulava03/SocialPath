@@ -83,6 +83,14 @@ class Navigator {
         open(() -> SecurityPage.of(session, this, tab));
     }
 
+    void openReports() {
+        open(() -> ModerationPages.reports(session, this));
+    }
+
+    void openDecisions() {
+        open(() -> ModerationPages.decisions(session, this));
+    }
+
     void back() {
         if (!before.isEmpty()) {
             current = before.pop();

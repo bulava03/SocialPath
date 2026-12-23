@@ -783,3 +783,32 @@
 .slider .track {
     -fx-background-color: -sp-field-line;
 }
+
+/* ---------- reports and decisions ---------- */
+.entry {
+    -fx-padding: 14px 16px;
+    -fx-background-color: -sp-surface-sunken;
+    -fx-background-radius: 12px;
+}
+
+.entry-quote {
+    -fx-padding: 8px 12px;
+    -fx-border-color: transparent transparent transparent -sp-brand;
+    -fx-border-width: 0 0 0 3px;
+}
+
+.entry-answer {
+    -fx-padding: 9px 12px;
+    -fx-background-color: -sp-brand-soft;
+    -fx-background-radius: 10px;
+}
+
+.entry-state {
+    -fx-font-weight: bold;
+}
+
+.report-form {
+    -fx-padding: 12px;
+    -fx-background-color: -sp-surface-sunken;
+    -fx-background-radius: 12px;
+}

@@ -172,6 +172,25 @@ abstract class EndToEndTest {
         get(link.group());
     }
 
+    /**
+     * Changes the server's database as the administrators' server would, which these tests do without.
+     * @param sql the statements
+     */
+    static void database(String sql) {
+        try {
+            Process mysql = new ProcessBuilder("docker", "exec", "socialpath-e2e-mysql-1", "mysql", "-uroot", "-proot",
+                    "socialpath", "-e", sql).redirectErrorStream(true).start();
+            String said = new String(mysql.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (mysql.waitFor() != 0) {
+                throw new AssertionError(said);
+            }
+        } catch (IOException e) {
+            throw new AssertionError("Docker is needed for this test", e);
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     private static String get(String address) {
         try (HttpClient http = HttpClient.newHttpClient()) {
             return http.send(HttpRequest.newBuilder(URI.create(address)).build(), HttpResponse.BodyHandlers.ofString())

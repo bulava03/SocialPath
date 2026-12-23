@@ -45,7 +45,8 @@ class ReportForm extends VBox {
         HBox actions = new HBox(8, Ui.button("Cancel", "soft", () -> Ui.show(this, false)), Ui.spacer(),
                 Ui.button("Send report", "primary", this::send));
         getChildren().addAll(Ui.fieldName("Reason", reason), reason, comment, message, actions,
-                Ui.label("An administrator will look at it. Nobody else will know that you reported it.",
+                Ui.label("An administrator will look at it. Nobody else will know that you reported it. "
+                        + "You can follow it in the menu, under My reports.",
                         "form-hint"));
     }
 

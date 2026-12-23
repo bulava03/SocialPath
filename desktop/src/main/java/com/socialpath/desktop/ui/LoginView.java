@@ -1,5 +1,6 @@
 package com.socialpath.desktop.ui;
 
+import com.socialpath.desktop.api.AccountBlockedException;
 import com.socialpath.desktop.api.ApiClient;
 import com.socialpath.desktop.api.ConfirmationRequiredException;
 import com.socialpath.desktop.model.Confirmation;
@@ -26,6 +27,8 @@ class LoginView extends VBox {
         void signedIn(UserSummary user);
 
         void confirm(Confirmation confirmation);
+
+        void blocked(AccountBlockedException block);
 
         void signUp();
     }
@@ -69,6 +72,10 @@ class LoginView extends VBox {
             setDisable(false);
             if (error instanceof ConfirmationRequiredException required) {
                 exits.confirm(required.getConfirmation());
+                return;
+            }
+            if (error instanceof AccountBlockedException block) {
+                exits.blocked(block);
                 return;
             }
             message.error(Ui.messageOf(error));
