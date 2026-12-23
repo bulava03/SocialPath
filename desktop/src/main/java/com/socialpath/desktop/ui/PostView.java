@@ -31,6 +31,8 @@ class PostView extends HBox {
     private final FormMessage message = new FormMessage();
     private final RepliesView replies;
     private Composer reply;
+    private Button reportButton;
+    private ReportForm report;
     private VideoStatus videoStatus;
 
     /**
@@ -112,9 +114,31 @@ class PostView extends HBox {
             delete.getStyleClass().add("delete");
             actions.getChildren().add(delete);
         }
+        if (!post.author().login().equals(feed.session().login())) {
+            reportButton = Ui.button("Report", "quiet", this::toggleReport);
+            actions.getChildren().add(reportButton);
+        }
         // In line with the text above, as the first button's own padding would shift it.
         actions.setTranslateX(-10);
         return actions;
+    }
+
+    private void toggleReport() {
+        if (report == null) {
+            report = new ReportForm(feed.session(),
+                    (reason, comment) -> feed.session().posts().report(post.id(), reason, comment), () -> {
+                        reportButton.setText("Reported");
+                        reportButton.setDisable(true);
+                    });
+            underMessage(report);
+        } else {
+            Ui.show(report, !report.isVisible());
+        }
+    }
+
+    private void underMessage(Node form) {
+        VBox body = (VBox) message.getParent();
+        body.getChildren().add(body.getChildren().indexOf(message) + 1, form);
     }
 
     private void toggleReply() {
@@ -125,8 +149,7 @@ class PostView extends HBox {
                         replies.add(published);
                     });
             feed.composers().add(reply);
-            VBox body = (VBox) message.getParent();
-            body.getChildren().add(body.getChildren().indexOf(message) + 1, reply);
+            underMessage(reply);
         } else {
             Ui.show(reply, !reply.isVisible());
         }

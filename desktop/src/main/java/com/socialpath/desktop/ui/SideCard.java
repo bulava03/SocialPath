@@ -2,9 +2,12 @@ package com.socialpath.desktop.ui;
 
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.TextAlignment;
+
+import java.util.function.BiConsumer;
 
 /** The card beside a feed: the picture, the name, facts and buttons. */
 class SideCard extends VBox {
@@ -43,6 +46,21 @@ class SideCard extends VBox {
 
     void button(String text, String style, Runnable action) {
         buttons.getChildren().add(Ui.wideButton(text, style, action));
+    }
+
+    /**
+     * Adds the button that opens the form for reporting whoever the card is about.
+     * @param report sends the reason's code and the comment
+     */
+    void report(BiConsumer<String, String> report) {
+        Button open = Ui.wideButton("Report user", "quiet", () -> { });
+        ReportForm form = new ReportForm(session, report, () -> {
+            open.setText("Reported");
+            open.setDisable(true);
+        });
+        Ui.show(form, false);
+        open.setOnAction(event -> Ui.show(form, !form.isVisible()));
+        buttons.getChildren().addAll(open, form);
     }
 
     /**

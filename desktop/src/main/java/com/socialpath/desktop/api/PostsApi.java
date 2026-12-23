@@ -6,6 +6,7 @@ import com.socialpath.desktop.model.Replies;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /** Feeds, posts, comments and their files. */
 public class PostsApi {
@@ -61,6 +62,16 @@ public class PostsApi {
 
     public void delete(long id) {
         client.delete("/api/posts/" + id);
+    }
+
+    /**
+     * Reports a post or comment to the site's administrators.
+     * @param id the post or comment
+     * @param reason the reason's code
+     * @param comment more about it, may be empty
+     */
+    public void report(long id, String reason, String comment) {
+        client.post("/api/posts/" + id + "/reports", Map.of("reason", reason, "comment", comment));
     }
 
     public byte[] image(String id, boolean thumbnail) {
