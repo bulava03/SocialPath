@@ -18,6 +18,8 @@
 
 	<properties>
 		<java.version>21</java.version>
+		<!-- There is a second program inside, setup/DatabaseSetup. -->
+		<start-class>com.socialpath.SocialPathApplication</start-class>
 		<javacpp.version>1.5.14</javacpp.version>
 		<ffmpeg.version>8.1.2-${javacpp.version}</ffmpeg.version>
 		<!-- Overridden by the natives-* profiles; on an unlisted platform the
@@ -42,6 +44,11 @@
 		<dependency>
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-mysql</artifactId>
+		</dependency>
+		<!-- The log of the superadmin's actions; everything else is in MySQL. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mongodb</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -159,6 +166,11 @@
 		<dependency>
 			<groupId>org.testcontainers</groupId>
 			<artifactId>testcontainers-mysql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-mongodb</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

@@ -1,0 +1,152 @@
+/* The site's Classic colours over the AtlantaFX base theme. */
+.root {
+    -sp-brand: #e37f22;
+    -sp-brand-hover: #f08d2e;
+    -sp-brand-active: #a85608;
+    -sp-brand-soft: rgba(227, 127, 34, 0.12);
+    -sp-danger: #c9302c;
+    -sp-text: #262626;
+    -sp-text-muted: #6b6b6b;
+
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 14px;
+}
+
+.window, .scroll-pane, .scroll-pane > .viewport {
+    -fx-background-color: #eceff2;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+.label {
+    -fx-text-fill: -sp-text;
+}
+
+.header {
+    -fx-min-height: 58px;
+    -fx-padding: 0 20px;
+    -fx-background-color: linear-gradient(to right, -sp-brand, #ec9440);
+}
+
+.brand {
+    -fx-padding: 0 16px 0 0;
+    -fx-text-fill: white;
+    -fx-font-size: 19px;
+    -fx-font-weight: bold;
+}
+
+.page {
+    -fx-padding: 20px;
+}
+
+.panel {
+    -fx-padding: 18px 20px;
+    -fx-background-color: white;
+    -fx-background-radius: 14px;
+}
+
+.person {
+    -fx-padding: 12px 20px;
+}
+
+.sign-in {
+    -fx-padding: 28px 32px 32px 32px;
+}
+
+.title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+}
+
+.section {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+
+.name, .field-name, .question {
+    -fx-font-weight: bold;
+}
+
+.muted {
+    -fx-text-fill: -sp-text-muted;
+}
+
+.appointed, .removed {
+    -fx-min-width: 80px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -sp-brand-active;
+}
+
+.removed {
+    -fx-text-fill: -sp-danger;
+}
+
+.text-field {
+    -fx-min-height: 40px;
+    -fx-highlight-fill: -sp-brand;
+}
+
+.text-field:focused {
+    -fx-border-color: -sp-brand;
+    -fx-background-color: white;
+}
+
+.button {
+    -fx-min-height: 38px;
+    -fx-padding: 0 18px;
+    -fx-background-insets: 0;
+    -fx-background-radius: 19px;
+    -fx-border-width: 0;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.button:focused {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 6, 0.2, 0, 0);
+}
+
+.button.primary {
+    -fx-background-color: -sp-brand;
+    -fx-text-fill: white;
+}
+
+.button.primary:hover {
+    -fx-background-color: -sp-brand-hover;
+}
+
+.button.soft {
+    -fx-background-color: -sp-brand-soft;
+    -fx-text-fill: -sp-brand-active;
+}
+
+.button.danger {
+    -fx-background-color: rgba(201, 48, 44, 0.1);
+    -fx-text-fill: -sp-danger;
+}
+
+.button.danger:hover {
+    -fx-background-color: -sp-danger;
+    -fx-text-fill: white;
+}
+
+.button.tab {
+    -fx-background-color: transparent;
+    -fx-text-fill: white;
+}
+
+.button.tab:hover, .button.tab.open {
+    -fx-background-color: rgba(255, 255, 255, 0.24);
+}
+
+.message {
+    -fx-padding: 9px 14px;
+    -fx-background-color: -sp-brand-soft;
+    -fx-background-radius: 10px;
+    -fx-text-fill: -sp-brand-active;
+}
+
+.message.failed {
+    -fx-background-color: rgba(201, 48, 44, 0.1);
+    -fx-text-fill: -sp-danger;
+}

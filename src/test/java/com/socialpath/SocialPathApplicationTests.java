@@ -4,8 +4,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.mysql.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Boots the full application context against a real MySQL started by
@@ -13,12 +11,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * Requires a Docker daemon (present locally and on the CI runner).
  */
 @SpringBootTest
-@Testcontainers
 class SocialPathApplicationTests {
 
-	@Container
 	@ServiceConnection
-	static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
+	static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
+
+	static {
+		// Stays until the JVM exits, as the application does: its background tasks need it.
+		MYSQL.start();
+	}
 
 	@Test
 	void contextLoads() {
