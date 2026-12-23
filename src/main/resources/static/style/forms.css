@@ -179,7 +179,7 @@
 
 /* ---------- tabs ----------
    A pill switch between forms that each have their own address: the
-   Security page's tabs. */
+   Settings page's tabs. */
 
 .form-tabs {
     display: flex;
@@ -218,7 +218,7 @@
 
 /* ---------- phone codes ----------
    The forms that take the code sent by SMS: the registration's
-   confirmation page and the Security page's phone tab. */
+   confirmation page and the Settings page's phone tab. */
 
 .code-field {
     font-size: 22px;

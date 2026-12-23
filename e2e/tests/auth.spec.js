@@ -22,6 +22,16 @@ async function signInByPhone(page, phone, password = PASSWORD) {
 }
 
 test.describe("registration and sign-in", () => {
+    test("every page has the site's icon", async ({ page }) => {
+        await page.goto("/");
+        for (const link of await page.locator("link[rel~=icon], link[rel=apple-touch-icon]").all()) {
+            const icon = await page.request.get(await link.getAttribute("href"));
+            expect(icon.status()).toBe(200);
+            expect(icon.headers()["content-type"]).toBe("image/png");
+        }
+        await expect(page.locator("link[rel~=icon]")).toHaveCount(3);
+    });
+
     test("a new user signs up, confirms the phone with the SMS code and lands on their page", async ({ page }) => {
         const login = uniqueLogin("reg");
         const phone = uniquePhone();

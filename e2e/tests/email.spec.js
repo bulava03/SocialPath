@@ -17,11 +17,11 @@ test.describe("email address", () => {
         await signInByEmail(page, address);
         await expect(page.locator("#errortext")).toHaveText("Incorrect login or password");
 
-        // The own page says so and leads to the Security page.
+        // The own page says so and leads to the Settings page.
         await signIn(page, login);
         await page.goto("/user/authorisation");
         await expect(profileField(page, "Email")).toContainText("(Only me until confirmed)");
-        await profileField(page, "Email").getByRole("link", { name: "Confirm it on the Security page" }).click();
+        await profileField(page, "Email").getByRole("link", { name: "Confirm it in Settings" }).click();
         await expect(page).toHaveURL("/security/email");
         await expect(page.locator(".phone-status")).toContainText("Not confirmed");
 

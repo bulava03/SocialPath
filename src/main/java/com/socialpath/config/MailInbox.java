@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * The test mail inbox (Mailpit's web page) that the Security page links to,
+ * The test mail inbox (Mailpit's web page) that the Settings page links to,
  * where letters go when no real mailbox is configured. Unset in a real
  * deployment, which hides the link.
  */

@@ -1,5 +1,5 @@
-<!-- The program's icon: S and P as one line inside a message.
-     e2e/scripts/icon.js draws icon.ico, icon.icns and the window's icons from it. -->
+<!-- SocialPath's icon: S and P as one line inside a message. e2e/scripts/icon.js
+     draws icon.ico, icon.icns, the window's and the site's icons from it. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">

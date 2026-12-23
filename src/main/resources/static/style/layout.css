@@ -1,7 +1,7 @@
 /* Design tokens shared by every page: the brand orange of the original
    design, translucent light surfaces that let the background show through,
    and one set of radii, shadows and text colours. These are the Classic
-   theme; the others replace the values (Palette.java, shared/theme.html), so
+   theme; the others replace the values (Palette.java, shared/head.html), so
    a page must take every colour from here. */
 :root {
     --brand: #e37f22;

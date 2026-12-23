@@ -1,6 +1,6 @@
 package com.socialpath.desktop.ui;
 
-/** The parts of the Security page. */
+/** The parts of the Settings page. */
 enum SecurityTab {
     /** Changing the password. */
     PASSWORD("Password"),

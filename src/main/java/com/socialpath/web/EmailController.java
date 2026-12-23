@@ -35,7 +35,7 @@ public class EmailController {
         model.addAttribute("message", switch (outcome) {
             case CONFIRMED -> "Your email is confirmed. You can sign in with it now.";
             case INVALID -> "This link does not work any more: it was used already, a newer one was sent, "
-                    + "or it is more than 24 hours old. Send a new one from the Security page.";
+                    + "or it is more than 24 hours old. Send a new one from Settings.";
             case EMAIL_TAKEN -> UserService.EMAIL_TAKEN;
         });
         return "email/confirmed";

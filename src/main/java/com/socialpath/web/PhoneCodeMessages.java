@@ -6,7 +6,7 @@ import com.socialpath.service.PhoneVerificationService.Outcome;
 import com.socialpath.service.UserService;
 
 /**
- * What the code forms (registration and the Security page) say when a code
+ * What the code forms (registration and the Settings page) say when a code
  * is not accepted.
  */
 public final class PhoneCodeMessages {

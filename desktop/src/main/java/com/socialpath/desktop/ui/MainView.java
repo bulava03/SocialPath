@@ -73,7 +73,7 @@ class MainView extends BorderPane {
         session.userProperty().addListener((property, before, now) -> show(now, avatar));
         menu.getItems().addAll(item("My page", navigator::home),
                 item("Personal information", navigator::openProfileForm),
-                item("Security", () -> navigator.openSecurity(SecurityTab.PASSWORD)),
+                item("Settings", () -> navigator.openSecurity(SecurityTab.PASSWORD)),
                 item("Create a group", navigator::openNewGroup),
                 new SeparatorMenuItem(), item("Log out", onSignOut));
         return menu;

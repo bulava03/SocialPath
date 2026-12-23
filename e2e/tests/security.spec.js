@@ -32,18 +32,18 @@ async function signInStatus(request, login, password) {
     return response.status();
 }
 
-test.describe("security page", () => {
+test.describe("settings page", () => {
     test("the user menu opens the password tab, the other tab lists this device", async ({ browser }) => {
         const { page, close } = await newUserSession(browser);
         await page.goto("/user/authorisation");
 
         await page.getByRole("button", { name: "User menu" }).click();
-        await page.getByRole("link", { name: "Security", exact: true }).click();
+        await page.getByRole("link", { name: "Settings", exact: true }).click();
         await expect(page).toHaveURL("/security/password");
         await expect(page.getByRole("heading", { name: "Change password" })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Active sessions" })).toHaveCount(0);
 
-        const tabs = page.getByRole("navigation", { name: "Security" });
+        const tabs = page.getByRole("navigation", { name: "Settings" });
         await expect(tabs.getByRole("link", { name: "Password" })).toHaveAttribute("aria-current", "page");
         await tabs.getByRole("link", { name: /Sessions/ }).click();
         await expect(page).toHaveURL("/security/sessions");

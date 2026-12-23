@@ -1,5 +1,5 @@
-// Draws the desktop program's icons from desktop/packaging/icon.svg, each size
-// anew, so that small ones stay sharp. Run from e2e/:
+// Draws the icons of the desktop program and of the site from
+// desktop/packaging/icon.svg, each size anew, so that small ones stay sharp. Run from e2e/:
 //   npm run icon
 import { chromium } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../desktop");
 const WINDOW = path.join(DESKTOP, "src/main/resources/com/socialpath/desktop");
+const SITE = path.resolve(DESKTOP, "../src/main/resources/static/pictures");
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -18,11 +19,11 @@ const SMALL = 24;
 const SMALL_STYLE = `.message { transform: translate(50px, 47px) scale(1.24) translate(-50px, -46px) }
     .shadow { display: none } .line { stroke: #b83c04; stroke-width: 8.5 }`;
 
-/** The icon as PNG bytes; margin is the empty edge, as a share of the size. */
-async function draw(size, margin = 0) {
+/** The icon as PNG bytes; margin is the empty edge, as a share of the size, style is added CSS. */
+async function draw(size, margin = 0, style = "") {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(`<style>body { margin: 0 } svg { display: block; margin: ${size * margin}px;
-        width: ${size * (1 - 2 * margin)}px } ${size <= SMALL ? SMALL_STYLE : ""}</style>${svg}`);
+        width: ${size * (1 - 2 * margin)}px } ${size <= SMALL ? SMALL_STYLE : ""} ${style}</style>${svg}`);
     return page.screenshot({ omitBackground: true });
 }
 
@@ -76,7 +77,12 @@ try {
     for (const size of [16, 32, 48, 256]) {
         await writeFile(path.join(WINDOW, `icon-${size}.png`), await draw(size));
     }
-    console.log("saved the icons in desktop/");
+    for (const size of [16, 32, 48]) {
+        await writeFile(path.join(SITE, `icon-${size}.png`), await draw(size));
+    }
+    // iPhones round the corners themselves.
+    await writeFile(path.join(SITE, "icon-touch.png"), await draw(180, 0, "rect { rx: 0 }"));
+    console.log("saved the icons in desktop/ and in the site's pictures");
 } finally {
     await browser.close();
 }

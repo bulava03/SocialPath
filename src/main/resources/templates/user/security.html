@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/style/forms.css">
     <link rel="stylesheet" href="/style/security.css">
     <link rel="stylesheet" href="/style/appearance.css" th:if="${tab == 'appearance'}">
-    <th:block th:replace="~{shared/theme :: style}"></th:block>
+    <th:block th:replace="~{shared/head :: common}"></th:block>
 </head>
 <body>
 <div th:insert="~{shared/layout2 :: #layoutHeader}"></div>
@@ -18,7 +18,7 @@
 <main class="form-page">
     <div class="security-page" th:classappend="${tab == 'appearance'} ? 'security-page-wide'">
         <div class="form-card">
-            <nav class="form-tabs" aria-label="Security">
+            <nav class="form-tabs" aria-label="Settings">
                 <a href="/security/password" th:classappend="${tab == 'password'} ? 'active'"
                    th:attr="aria-current=${tab == 'password'} ? 'page'">Password</a>
                 <a href="/security/phone" th:classappend="${tab == 'phone'} ? 'active'"

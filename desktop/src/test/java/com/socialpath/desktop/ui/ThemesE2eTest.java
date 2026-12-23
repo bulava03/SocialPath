@@ -17,7 +17,7 @@ class ThemesE2eTest extends EndToEndTest {
     private static final String VIOLET = "#7a62c9";
 
     private static void appearance(Program program) {
-        program.menu("Security");
+        program.menu("Settings");
         program.click("Appearance");
         program.sees("Same as my device");
     }

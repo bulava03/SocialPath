@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/style/userIconStyle.css">
     <link rel="stylesheet" href="/style/forms.css">
     <link rel="stylesheet" href="/style/avatarPicker.css">
-    <th:block th:replace="~{shared/theme :: style}"></th:block>
+    <th:block th:replace="~{shared/head :: common}"></th:block>
 </head>
 <body>
 <div th:insert="~{shared/layout2 :: #layoutHeader}"></div>
@@ -69,7 +69,7 @@
                th:text="${user.emailVisibility?.hint}"></p>
             <p class="form-hint grid-hint" id="email-visibility-hint" th:unless="${emailVerified}">
                 Only you see it until it is confirmed.
-                <a href="/security/email">Confirm it on the Security page</a> to choose who else does.
+                <a href="/security/email">Confirm it in Settings</a> to choose who else does.
             </p>
             <label class="name" for="dob-day">Date of birth</label>
             <div class="dob-row">

@@ -26,7 +26,7 @@ class SecurityE2eTest extends EndToEndTest {
         Program first = program(anna);
         Program second = another(anna);
 
-        first.menu("Security");
+        first.menu("Settings");
         changePassword(first, PASSWORD, "brand-new-pass", "brand-new-pas");
         first.sees("The new passwords do not match.");
         changePassword(first, "not-my-password", "brand-new-pass", "brand-new-pass");
@@ -48,7 +48,7 @@ class SecurityE2eTest extends EndToEndTest {
         Program first = program(anna);
         Program second = another(anna);
 
-        first.menu("Security");
+        first.menu("Settings");
         first.click("Sessions");
         first.sees("This device");
         first.click("End");

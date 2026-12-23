@@ -92,7 +92,7 @@ public class UserController {
 
     /**
      * Saves the profile. A new phone number is not saved with the rest: a
-     * code goes to it, and the Security page asks for the code, after which
+     * code goes to it, and the Settings page asks for the code, after which
      * the number replaces the old one. A new email address is saved
      * unconfirmed and gets a confirmation link.
      * @param myUser the signed-in user
@@ -100,7 +100,7 @@ public class UserController {
      * @param file a new avatar, if one was chosen
      * @param model the model for showing the form again with an error
      * @param request the request, for the address in the confirmation link
-     * @return the user's page, the phone tab of the Security page, or the form with an error
+     * @return the user's page, the phone tab of the Settings page, or the form with an error
      * @throws IOException when the avatar cannot be stored
      */
     @PostMapping("/changeUserInfo")

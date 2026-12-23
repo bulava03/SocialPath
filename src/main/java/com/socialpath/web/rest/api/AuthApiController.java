@@ -28,7 +28,7 @@ import java.util.Optional;
  * Sign-in for clients other than the browser, such as the desktop app. They
  * receive the session token in the response body and send it back in the
  * Authorization header. The session is the same kind a browser gets, so it
- * is listed on the security page and can be ended there.
+ * is listed on the settings page and can be ended there.
  */
 @RestController
 @RequestMapping("/api/auth")

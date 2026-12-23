@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- What the head of every page ends with: the icon for the browser's tab
+     and the viewer's theme. The theme comes after the page's own stylesheets,
+     as it replaces the values of layout.css; there is nothing for Classic. -->
+<th:block th:fragment="common" th:with="theme=${@pageTheme.current()}">
+    <link rel="icon" type="image/png" sizes="16x16" href="/pictures/icon-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/pictures/icon-32.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="/pictures/icon-48.png">
+    <link rel="apple-touch-icon" href="/pictures/icon-touch.png">
+    <style id="page-theme" th:if="${theme != null}" th:media="${theme.media}" th:utext="${theme.css}"></style>
+</th:block>
+</html>

@@ -20,7 +20,7 @@ yourself. A theme chosen in one version is there in the other.
 | **Group** | **Another user's page with a friend request** |
 | ![Group page](docs/screenshots/group.png) | ![Another user's page](docs/screenshots/friend-request.png) |
 | **Active sessions** | **Phone confirmation on sign-up** |
-| ![Security page, sessions tab](docs/screenshots/security-sessions.png) | ![Phone confirmation](docs/screenshots/phone-confirmation.png) |
+| ![Settings page, sessions tab](docs/screenshots/security-sessions.png) | ![Phone confirmation](docs/screenshots/phone-confirmation.png) |
 | **Choosing a theme** | **Desktop version in the Ocean theme** |
 | ![Appearance tab in the Dark theme](docs/screenshots/themes.png) | ![Desktop program](docs/screenshots/desktop.png) |
 
@@ -44,12 +44,12 @@ yourself. A theme chosen in one version is there in the other.
   There is no real SMS provider: codes go to a demo phone page
   (`/dev/sms`), and letters to a local [Mailpit](https://mailpit.axllent.org/)
   inbox (or a real mailbox over SMTP, if configured).
-- **Security page** — password change, phone and email confirmation, and
+- **Settings page** — password change, phone and email confirmation, and
   a list of active sessions (browser, system, IP, approximate location)
   where any other device can be signed out.
 - **Themes** — Classic, Dark, Ocean, Forest, Rose, or one of your own: main
   color, a picture, a color or a photo behind the panels, transparency and
-  corners. A theme is applied as soon as it is chosen, on the Appearance tab,
+  corners. A theme is chosen in Settings, on the Appearance tab, works at once
   and belongs to the account, so the site and the desktop program look the
   same. It can also follow the device: Classic when that is light, Dark when
   it is dark. Text on buttons and links adjusts to the chosen color and stays
@@ -119,7 +119,7 @@ Configuration comes from environment variables:
 
 A JSON API for clients other than the browser. Sign-in returns a token to
 send as `Authorization: Bearer <token>`; it belongs to an ordinary session,
-listed on the security page. When a session is extended, the response
+listed on the settings page. When a session is extended, the response
 carries a fresh token in the `X-Auth-Token` header.
 
 | Request | Purpose |

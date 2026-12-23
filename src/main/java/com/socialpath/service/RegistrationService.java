@@ -50,7 +50,7 @@ public class RegistrationService {
      * The code of an account whose number is not confirmed yet: a pending
      * registration, or an account from before numbers were confirmed (sent
      * here after its password was checked). A code for a new number of a
-     * confirmed account (from the Security page) is not accepted here: this
+     * confirmed account (from the Settings page) is not accepted here: this
      * step signs in without the password.
      * @param id the code id from the request
      * @return the code, if its registration is still pending

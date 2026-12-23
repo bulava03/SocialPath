@@ -274,7 +274,7 @@ async function seed(art) {
     const alexOnSea = await comment(api.alex, sea, "This light is gorgeous. What lens?", { groupId });
     await comment(api.jordan, alexOnSea, "35mm, f/8, tripod and a lot of patience.", { groupId });
 
-    // Sign the seeding clients out, so the Security page lists only real browsers.
+    // Sign the seeding clients out, so the Settings page lists only real browsers.
     for (const context of Object.values(api)) {
         await context.post("/auth/logout", { maxRedirects: 0 });
         await context.dispose();

@@ -19,7 +19,7 @@ public record SessionResponse(String id, String browser, String os, String ip, S
                               Instant createdAt, Instant lastSeenAt, boolean current) {
 
     /**
-     * Converts a session of the Security page.
+     * Converts a session of the Settings page.
      * @param session the session
      * @return the API form
      */

@@ -11,7 +11,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 /**
- * The styles every page adds for the viewer's theme (shared/theme.html), the
+ * The styles every page adds for the viewer's theme (shared/head.html), the
  * error page included. Classic adds none: its colors are those of layout.css.
  */
 @Component

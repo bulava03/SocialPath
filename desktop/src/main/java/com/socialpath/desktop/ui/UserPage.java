@@ -71,7 +71,7 @@ final class UserPage {
             List<Node> lines = contact(profile.email(), own);
             if (own && !profile.email().confirmed()) {
                 lines.add(Ui.label("Not confirmed yet: it cannot be used to sign in or shown to others.", "warning"));
-                lines.add(Ui.link("Confirm it on the Security page",
+                lines.add(Ui.link("Confirm it in Settings",
                         () -> navigator.openSecurity(SecurityTab.EMAIL)));
             }
             card.fact("Email", lines.toArray(Node[]::new));

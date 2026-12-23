@@ -11,7 +11,7 @@ test.describe("appearance", () => {
     test("a theme is applied at once, on every page and on every device", async ({ browser }) => {
         const { page, user, close } = await newUserSession(browser);
         await page.goto("/security/password");
-        await page.getByRole("navigation", { name: "Security" }).getByRole("link", { name: "Appearance" }).click();
+        await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Appearance" }).click();
         await expect(page).toHaveURL("/security/appearance");
         await expect(choice(page, "Classic")).toBeChecked();
         expect(await color(page, "--brand")).toBe("#e37f22");

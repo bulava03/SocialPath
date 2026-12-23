@@ -32,7 +32,7 @@ public class ApiClient {
     private static final Duration FILE_TIMEOUT = Duration.ofMinutes(30);
     /** The status of a request that needs signing in (again). */
     public static final int UNAUTHORIZED = 401;
-    /** The system's name makes the session recognisable on the security page. */
+    /** The system's name makes the session recognisable on the settings page. */
     private static final String USER_AGENT = "SocialPathDesktop/1.0 (" + System.getProperty("os.name") + ")";
     /** Carries a new token when the server extends the session. */
     private static final String REFRESHED_TOKEN = "X-Auth-Token";

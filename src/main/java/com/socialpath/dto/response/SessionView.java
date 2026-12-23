@@ -6,7 +6,7 @@ import com.socialpath.session.DeviceInfo;
 import java.time.LocalDateTime;
 
 /**
- * A session as the Security page lists it.
+ * A session as the Settings page lists it.
  * @param id the session id, for the "End" button
  * @param browser e.g. "Chrome"
  * @param os e.g. "Windows"

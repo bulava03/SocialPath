@@ -35,7 +35,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.Optional;
 
 /**
- * The Security page, in four tabs: changing the password, the phone number
+ * The Settings page, in four tabs: changing the password, the phone number
  * (confirming a new one), the email address (sending its confirmation link)
  * and the list of signed-in browsers, each of which can be signed out from
  * there. Each tab

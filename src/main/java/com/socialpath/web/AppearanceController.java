@@ -30,7 +30,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The Security page's appearance tab: the themes and the user's own one. The
+ * The Settings page's appearance tab: the themes and the user's own one. The
  * forms work as they are; script/appearance.js sends them without a reload
  * and shows the user's own theme while it is being made.
  */

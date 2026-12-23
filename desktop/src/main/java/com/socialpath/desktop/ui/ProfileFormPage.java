@@ -55,7 +55,7 @@ final class ProfileFormPage extends VBox {
         form.row("Who sees it", emailVisibility);
         form.hint(visibilityHint(emailVisibility, profile.emailConfirmed(), "Only you see it until it is confirmed."));
         if (!profile.emailConfirmed()) {
-            form.hint(Ui.link("Confirm it on the Security page", () -> navigator.openSecurity(SecurityTab.EMAIL)));
+            form.hint(Ui.link("Confirm it in Settings", () -> navigator.openSecurity(SecurityTab.EMAIL)));
         }
         form.addAbout();
         form.fill(profile);
