@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The text and the files of a post or comment. -->
+<div class="post" th:fragment="post(post)">
+    <p class="text" th:if="${!#strings.isEmpty(post.text)}" th:text="${post.text}"></p>
+    <div class="files" th:unless="${post.media.isEmpty()}">
+        <th:block th:each="file : ${post.media}">
+            <a th:unless="${file.video}" th:href="@{/media/{id}(id=${file.id})}" target="_blank">
+                <img loading="lazy" alt="Photo" th:src="@{/media/{id}(id=${file.id})}"></a>
+            <video th:if="${file.video and file.ready}" controls preload="metadata" th:src="@{/media/{id}(id=${file.id})}"></video>
+            <p class="muted" th:if="${file.video and !file.ready}">A video that is not converted yet.</p>
+        </th:block>
+    </div>
+</div>
+
+<img class="avatar" alt="" th:fragment="avatar(person)"
+     th:src="${#strings.isEmpty(person.imageId)} ? '/pictures/photo.png' : @{/media/{id}(id=${person.imageId})}">
+
+<select name="period" aria-label="Block for" th:fragment="periods">
+    <option th:each="period : ${periods}" th:value="${period.name()}" th:text="${period.label}"></option>
+</select>
+</body>
+</html>

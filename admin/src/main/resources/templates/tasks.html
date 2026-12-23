@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <h1 class="title">Review tasks <span class="count" th:text="${total}"></span></h1>
+
+    <article class="panel task" th:each="task : ${tasks}" th:id="'task-' + ${task.id}">
+        <div class="head">
+            <img th:replace="~{parts :: avatar(${task.user})}">
+            <div>
+                <a th:href="@{/users(login=${task.user.login})}" th:text="${task.user.name}"></a>
+                <span class="muted" th:text="${task.user.login}"></span>
+                <p class="muted" th:text="${task.post == null} ? 'The user is reported'
+                    : ${task.post.place + ', ' + #temporals.format(task.post.createdAt, 'dd.MM.yyyy HH:mm')}"></p>
+            </div>
+        </div>
+        <th:block th:if="${task.post != null}">
+            <div th:replace="~{parts :: post(${task.post})}"></div>
+        </th:block>
+        <ul class="list">
+            <li th:each="report : ${task.reports}">
+                <strong th:text="${report.reason}"></strong>
+                <span class="muted" th:text="${#temporals.format(report.createdAt, 'dd.MM.yyyy HH:mm') + ' UTC'}"></span>
+                <p th:if="${report.comment != null}" th:text="${report.comment}"></p>
+            </li>
+        </ul>
+        <div class="actions">
+            <form method="post" th:action="@{/tasks/{id}(id=${task.id})}">
+                <button class="btn btn-soft" name="decision" value="DISMISS">Dismiss</button>
+                <button class="btn btn-danger" name="decision" value="DELETE" th:if="${task.post != null}">Delete post</button>
+            </form>
+            <form method="post" th:action="@{/tasks/{id}(id=${task.id})}">
+                <select th:replace="~{parts :: periods}"></select>
+                <button class="btn btn-danger" name="decision" value="BLOCK"
+                        th:text="${task.post != null} ? 'Delete and block' : 'Block user'"></button>
+            </form>
+        </div>
+    </article>
+
+    <p class="panel empty" th:if="${#lists.isEmpty(tasks)}">Nothing to review.</p>
+    <p class="muted more" th:if="${total > #lists.size(tasks)}"
+       th:text="${total - #lists.size(tasks)} + ' more appear as you go.'"></p>
+</main>
+</body>
+</html>

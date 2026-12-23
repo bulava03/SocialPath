@@ -12,6 +12,10 @@
 <body>
 <header class="header" th:fragment="header">
     <a class="brand" href="/">SocialPath <span>Admin</span></a>
+    <nav th:if="${me != null}">
+        <a class="btn btn-header" href="/">Tasks</a>
+        <a class="btn btn-header" href="/users">Users</a>
+    </nav>
     <form method="post" th:if="${me != null}" th:action="@{/logout}">
         <span class="who" th:text="${me.name}"></span>
         <button class="btn btn-header" type="submit">Log out</button>

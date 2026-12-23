@@ -64,9 +64,11 @@ class DatabaseAccountsTest extends MigrationTest {
         JdbcTemplate site = as(MySqlAccounts.SITE, PASSWORD);
 
         site.update("INSERT INTO publications (author_login, text, created_at) VALUES ('anna', 'Hi', NOW(6))");
+        site.update("INSERT INTO reports (kind, publication_id, user_login, reporter_login, reason, created_at) "
+                + "SELECT 'PUBLICATION', id, 'anna', 'anna', 'SPAM', NOW(6) FROM publications");
         site.update("CALL delete_thread((SELECT id FROM publications))");
         refused(site, "SELECT * FROM site_admins", "SELECT * FROM admin_accounts", "SELECT * FROM admin_sessions",
-                "SELECT * FROM log_outbox", "DELETE FROM log_outbox",
+                "SELECT * FROM log_outbox", "SELECT * FROM review_tasks", "SELECT task_id FROM reports", "DELETE FROM reports", "UPDATE reports SET reason = 'SPAM'", "DELETE FROM log_outbox",
                 "INSERT INTO admin_accounts (login, password) VALUES ('anna', 'hash')",
                 "INSERT INTO site_admins (login, appointed_at) VALUES ('anna', NOW(6))",
                 "UPDATE site_admins SET removed_at = NULL",
@@ -98,7 +100,8 @@ class DatabaseAccountsTest extends MigrationTest {
                 "UPDATE site_admins SET removed_at = NULL", "DELETE FROM site_admins",
                 "INSERT INTO admin_accounts (login) VALUES ('anna')", "DELETE FROM admin_accounts",
                 "SELECT password FROM users", "SELECT email FROM users", "UPDATE users SET password = 'x'",
-                "SELECT * FROM user_sessions", "CREATE TABLE another (id INT)");
+                "SELECT * FROM user_sessions",
+                "UPDATE publications SET text = 'x'", "DELETE FROM reports", "CREATE TABLE another (id INT)");
     }
 
     @Test

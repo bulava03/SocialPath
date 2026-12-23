@@ -9,6 +9,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 /** Everything but the way in is for signed-in administrators. */
@@ -31,7 +32,10 @@ public class SecurityConfig {
         csrf.setCookiePath("/");
         csrf.setCookieCustomizer(cookie -> cookie.secure(true).httpOnly(true).sameSite("Strict"));
         return http
-                .csrf(config -> config.csrfTokenRepository(csrf))
+                // By default the token changes whenever somebody signs in, which without server-side
+                // sessions means on every request: a form would be out of date as soon as it is shown.
+                .csrf(config -> config.csrfTokenRepository(csrf)
+                        .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .logout(logout -> logout.disable())
                 .authorizeHttpRequests(authorize -> authorize

@@ -1,0 +1,94 @@
+package com.socialpath.admin.web;
+
+import com.socialpath.admin.account.Admin;
+import com.socialpath.admin.review.BlockPeriod;
+import com.socialpath.admin.review.Decision;
+import com.socialpath.admin.review.ReviewService;
+import com.socialpath.admin.review.SiteData;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/** The administrators' pages: their tasks, and any user with their posts. */
+@Controller
+public class ReviewController {
+
+    private static final int POSTS_SHOWN = 20;
+
+    private final ReviewService review;
+    private final SiteData site;
+
+    public ReviewController(ReviewService review, SiteData site) {
+        this.review = review;
+        this.site = site;
+    }
+
+    @ModelAttribute
+    void common(@AuthenticationPrincipal Admin me, Model model) {
+        model.addAttribute("me", me);
+        model.addAttribute("periods", BlockPeriod.values());
+    }
+
+    @GetMapping("/")
+    public String tasks(@AuthenticationPrincipal Admin me, Model model) {
+        model.addAttribute("tasks", review.openTasks(me.login()));
+        model.addAttribute("total", review.countOpenTasks(me.login()));
+        return "tasks";
+    }
+
+    @PostMapping("/tasks/{id}")
+    public String decide(@AuthenticationPrincipal Admin me, @PathVariable long id, @RequestParam Decision decision,
+                         @RequestParam(required = false) BlockPeriod period) {
+        review.decide(me.login(), id, decision, period);
+        return "redirect:/";
+    }
+
+    /**
+     * Finds a user by the whole login and shows their latest posts.
+     * @param login the login, or null for the empty form
+     * @param model the model to populate
+     * @return the page
+     */
+    @GetMapping("/users")
+    public String user(@RequestParam(required = false) String login, Model model) {
+        if (login != null && !login.isBlank()) {
+            model.addAttribute("login", login);
+            site.person(login.strip()).ifPresent(person -> {
+                model.addAttribute("person", person);
+                model.addAttribute("posts", site.latestPosts(person.login(), POSTS_SHOWN));
+            });
+        }
+        return "user";
+    }
+
+    @PostMapping("/users/{login}/block")
+    public String block(@AuthenticationPrincipal Admin me, @PathVariable String login, @RequestParam BlockPeriod period,
+                        RedirectAttributes page) {
+        review.block(me.login(), login, period);
+        return pageOf(login, page);
+    }
+
+    @PostMapping("/users/{login}/unblock")
+    public String unblock(@AuthenticationPrincipal Admin me, @PathVariable String login, RedirectAttributes page) {
+        review.unblock(me.login(), login);
+        return pageOf(login, page);
+    }
+
+    @PostMapping("/users/{login}/posts/{id}/delete")
+    public String deletePost(@AuthenticationPrincipal Admin me, @PathVariable String login, @PathVariable long id,
+                             RedirectAttributes page) {
+        review.deletePost(me.login(), id);
+        return pageOf(login, page);
+    }
+
+    private static String pageOf(String login, RedirectAttributes page) {
+        page.addAttribute("login", login);
+        return "redirect:/users";
+    }
+}

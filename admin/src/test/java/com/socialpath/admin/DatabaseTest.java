@@ -25,7 +25,8 @@ import java.time.ZoneOffset;
  * The whole application with real databases, whose schema is built from the
  * site's own migrations. The background tasks run only when a test calls them.
  */
-@SpringBootTest(properties = {"app.log.shipping-delay=1d", "app.log.database=log"})
+@SpringBootTest(properties = {"app.log.shipping-delay=1d", "app.review.distribution-delay=1d",
+    "app.log.database=log"})
 @AutoConfigureMockMvc
 @Import(DatabaseTest.Time.class)
 abstract class DatabaseTest {

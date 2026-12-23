@@ -19,7 +19,7 @@ public class MySqlAccounts {
     private static final String ADMINS_TABLE = "site_admins";
     /** What the site has no business with. */
     private static final Set<String> CLOSED_TO_SITE = Set.of(ADMINS_TABLE, "admin_accounts", "admin_sessions",
-            "log_outbox");
+            "review_tasks", "log_outbox");
 
     private final JdbcTemplate jdbc;
     private final String database;
@@ -52,7 +52,9 @@ public class MySqlAccounts {
                 jdbc.execute("REVOKE IF EXISTS ALL PRIVILEGES ON TABLE `" + database + "`.`" + table + "` FROM '" + SITE
                         + "'@'%'");
             } else {
-                grant("SELECT, INSERT, UPDATE, DELETE", table, SITE);
+                // Reports are only added: nobody on the site takes one back or rewrites it.
+                grant(table.equals("reports") ? "SELECT (kind, user_login, reporter_login, created_at), "
+                        + "INSERT (kind, publication_id, user_login, reporter_login, reason, comment, created_at)" : "SELECT, INSERT, UPDATE, DELETE", table, SITE);
             }
         }
         // For deleting threads; the procedure works with its author's rights.
@@ -60,15 +62,24 @@ public class MySqlAccounts {
     }
 
     /**
-     * Lets the administrators' server sign administrators in and carry the
-     * log to MongoDB. It cannot appoint anybody, and sees no passwords or
-     * contacts of the site's users.
+     * Lets the administrators' server sign administrators in, look at posts
+     * and reports, delete posts, block users and carry the log to MongoDB. It
+     * cannot appoint anybody, change what users write, or see their passwords
+     * and contacts.
      * @param password the password
      */
     public void admin(String password) {
         account(ADMIN, password, "");
         grant("SELECT", ADMINS_TABLE, ADMIN);
-        grant("SELECT (login, first_name, last_name)", "users", ADMIN);
+        grant("SELECT (login, first_name, last_name, image_id, pending_since, ban), UPDATE (ban)", "users", ADMIN);
+        for (String table : List.of("publications", "publication_media", "video_jobs")) {
+            grant("SELECT", table, ADMIN);
+        }
+        grant("SELECT (id, name)", "social_groups", ADMIN);
+        grant("SELECT, UPDATE (task_id)", "reports", ADMIN);
+        grant("SELECT, INSERT, UPDATE", "review_tasks", ADMIN);
+        grant("INSERT", "deleted_files", ADMIN);
+        grant("EXECUTE", "PROCEDURE", "delete_thread", ADMIN);
         grant("SELECT, UPDATE (password, code_hash, code_expires_at, failed_attempts, locked_until)", "admin_accounts",
                 ADMIN);
         grant("SELECT, INSERT, UPDATE, DELETE", "admin_sessions", ADMIN);

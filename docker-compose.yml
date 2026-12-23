@@ -121,6 +121,9 @@ services:
       DB_USER: socialpath_admin
       DB_PASSWORD: ${DB_ADMIN_PASSWORD:-admin-local-only}
       MONGO_URI: mongodb://socialpath_admin:${MONGO_ADMIN_PASSWORD:-admin-local-only}@mongo:27017/?authSource=socialpath_log&serverSelectionTimeoutMS=5000&connectTimeoutMS=5000
+      MEDIA_DIR: /var/socialpath/media
+    volumes:
+      - media-data:/var/socialpath/media:ro
     depends_on:
       setup:
         condition: service_completed_successfully
