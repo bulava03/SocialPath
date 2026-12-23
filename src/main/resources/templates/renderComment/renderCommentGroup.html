@@ -15,6 +15,8 @@
     <button class="reply-btn" th:if="${group.isMember(author.login)}" th:attr="onclick='makeVisible(\'' + ${comment.id} + '\')'">Reply</button>
     <button class="delete-btn" th:if="${comment.authorLogin == author.login || group.isModerator(author.login)}" th:attr="onclick='submitRemoveComment(\'' + ${comment.id} + '\')'">Delete</button>
 
+    <button class="report-btn" type="button" th:if="${comment.authorLogin != author.login}" th:data-report="'/reports/post/' + ${comment.id}">Report</button>
+
     <div class="reply-section" th:classappend="${comment.id}" style="display: none;">
       <textarea type="text" th:id="'publication-text-' + ${comment.id}" class="reply-field" th:classappend="${comment.id}" placeholder="Write your comment here..."></textarea>
 

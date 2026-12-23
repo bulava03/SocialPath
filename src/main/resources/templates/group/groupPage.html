@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/style/commentsStyle.css">
     <link rel="stylesheet" href="/style/newCommentStyle.css">
     <link rel="stylesheet" href="/style/commentAddStyle.css">
+    <link rel="stylesheet" href="/style/report.css">
     <th:block th:replace="~{shared/head :: common}"></th:block>
 </head>
 <body>
@@ -23,6 +24,8 @@
         <div th:replace="~{group/partsOfPages/rightFrame}"></div>
     </div>
 
+    <dialog th:replace="~{shared/report :: dialog}"></dialog>
+
     <footer id="layoutFooter">
         <p>&copy; <span th:text="${#dates.year(#dates.createNow())}"></span> - SocialPath</p>
     </footer>
@@ -31,6 +34,7 @@
     <script src="/script/postAction.js"></script>
     <script src="/script/groupMembership.js"></script>
     <script src="/script/comments.js"></script>
+    <script src="/script/report.js"></script>
 
 </body>
 </html>
