@@ -3,30 +3,40 @@ package com.socialpath.superadmin.data;
 import java.time.Instant;
 
 /**
- * Something the superadmin has done.
- * @param action what
- * @param person to whom
+ * A line of the log.
+ * @param title what happened
+ * @param text to whom, and the rest
  * @param at when
  */
-public record LogEvent(Action action, Person person, Instant at) {
+public record LogEvent(String title, String text, Instant at) {
 
-    /** What the superadmin can do; the names are what the log keeps. */
-    public enum Action {
-        /** Made somebody an administrator. */
-        APPOINT_ADMIN("Appointed"),
-        /** Took an administrator's rights away. */
-        REMOVE_ADMIN("Removed"),
-        /** Gave a new one-time code, which cancels the password. */
-        NEW_CODE("New code");
+    /** The parts of the log; the names are those of the outbox, and in small letters of the collections. */
+    public enum Journal {
+        /** The superadmin's own actions. */
+        SUPERADMIN_ACTIONS("Appointments"),
+        /** What administrators did. */
+        ADMIN_ACTIONS("Decisions"),
+        /** Whom tasks and appeals were given to. */
+        TASK_ASSIGNMENTS("Assignments");
 
         private final String label;
 
-        Action(String label) {
+        Journal(String label) {
             this.label = label;
         }
 
         public String label() {
             return label;
         }
+    }
+
+    /** What the superadmin can do, as the log keeps it. */
+    enum Action {
+        /** Made somebody an administrator. */
+        APPOINT_ADMIN,
+        /** Took an administrator's rights away. */
+        REMOVE_ADMIN,
+        /** Gave a new one-time code, which cancels the password. */
+        NEW_CODE
     }
 }

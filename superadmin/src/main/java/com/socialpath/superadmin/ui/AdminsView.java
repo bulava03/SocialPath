@@ -95,6 +95,11 @@ class AdminsView extends VBox {
         });
     }
 
+    private static String work(Admin admin) {
+        return admin.decisions() == 0 ? "" : " · decisions: " + admin.decisions() + ", appealed: " + admin.appealed()
+                + ", mistaken: " + admin.mistaken();
+    }
+
     private void load() {
         tasks.run(store::all, this::show, message::error);
     }
@@ -104,7 +109,7 @@ class AdminsView extends VBox {
         List<Admin> former = admins.stream().filter(admin -> !admin.active()).toList();
         lists.getChildren().setAll(Ui.label("Administrators: " + active.size(), "section"));
         active.forEach(admin -> lists.getChildren().add(new PersonRow(admin.person(),
-                "since " + Ui.dateTime(admin.appointedAt()) + (admin.hasPassword() ? "" : " · no password yet"),
+                "since " + Ui.dateTime(admin.appointedAt()) + (admin.hasPassword() ? "" : " · no password yet") + work(admin),
                 givingCode(admin.person()), removing(admin.person()))));
         if (active.isEmpty()) {
             lists.getChildren().add(Ui.label("Nobody administers the site.", "panel", "muted"));
@@ -112,7 +117,7 @@ class AdminsView extends VBox {
         if (!former.isEmpty()) {
             lists.getChildren().add(Ui.label("Former: " + former.size(), "section"));
             former.forEach(admin -> lists.getChildren().add(new PersonRow(admin.person(),
-                    "until " + Ui.dateTime(admin.removedAt()), appointing(admin.person(), "Appoint again", "soft"))));
+                    "until " + Ui.dateTime(admin.removedAt()) + work(admin), appointing(admin.person(), "Appoint again", "soft"))));
         }
         lists.setAlignment(Pos.TOP_LEFT);
     }

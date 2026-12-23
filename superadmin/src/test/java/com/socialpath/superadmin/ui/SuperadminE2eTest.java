@@ -300,6 +300,13 @@ class SuperadminE2eTest {
         signIn();
         await("a password", Label.class, label -> label.getText().startsWith(login) && !label.getText().contains("no password"),
                 this::isPersonsRow);
+
+        Thread.sleep(6_000);
+        click("Log");
+        click("Decisions");
+        sees("by " + login);
+        sees("Chose a password");
+        click("Assignments");
     }
 
     @Test

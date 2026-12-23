@@ -89,15 +89,20 @@ public class AdminStore {
         return run(connection -> {
             try (PreparedStatement query = connection.prepareStatement("""
                     SELECT u.login, u.first_name, u.last_name, a.active, a.appointed_at, a.removed_at,
-                        COALESCE(c.has_password, FALSE) AS has_password
+                        COALESCE(c.has_password, FALSE) AS has_password, COUNT(d.id) AS decisions,
+                        COUNT(p.decision_id) AS appealed, COUNT(d.overturned_by) AS mistaken
                     FROM site_admins a JOIN users u ON u.login = a.login
                     LEFT JOIN admin_accounts c ON c.login = a.login
+                    LEFT JOIN decisions d ON d.admin_login = a.login
+                    LEFT JOIN appeals p ON p.decision_id = d.id
+                    GROUP BY u.login, u.first_name, u.last_name, a.active, a.appointed_at, a.removed_at, c.has_password
                     ORDER BY a.active DESC, u.first_name, u.last_name, u.login
                     """); ResultSet row = query.executeQuery()) {
                 List<Admin> admins = new ArrayList<>();
                 while (row.next()) {
                     admins.add(new Admin(person(row), row.getBoolean("active"), instant(row, "appointed_at"),
-                            instant(row, "removed_at"), row.getBoolean("has_password")));
+                            instant(row, "removed_at"), row.getBoolean("has_password"), row.getInt("decisions"),
+                            row.getInt("appealed"), row.getInt("mistaken")));
                 }
                 return admins;
             }
@@ -238,15 +243,18 @@ public class AdminStore {
 
     /**
      * How many events the admin server has not taken to MongoDB yet.
+     * @param journal the part of the log
      * @return the number, normally 0
      */
-    public int waitingEvents() {
+    public int waitingEvents(LogEvent.Journal journal) {
         return run(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM log_outbox WHERE journal = 'SUPERADMIN_ACTIONS'");
-                    ResultSet row = query.executeQuery()) {
-                row.next();
-                return row.getInt(1);
+                    "SELECT COUNT(*) FROM log_outbox WHERE journal = ?")) {
+                query.setString(1, journal.name());
+                try (ResultSet row = query.executeQuery()) {
+                    row.next();
+                    return row.getInt(1);
+                }
             }
         });
     }

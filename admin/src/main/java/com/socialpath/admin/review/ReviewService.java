@@ -1,5 +1,7 @@
 package com.socialpath.admin.review;
 
+import com.socialpath.admin.log.ActionLog;
+import org.bson.Document;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,10 +20,12 @@ public class ReviewService {
     private final TaskStore tasks;
     private final DecisionStore decisions;
     private final SiteData site;
+    private final ActionLog log;
     private final Clock clock;
 
-    public ReviewService(TaskStore tasks, DecisionStore decisions, SiteData site, Clock clock) {
+    public ReviewService(TaskStore tasks, DecisionStore decisions, SiteData site, ActionLog log, Clock clock) {
         this.tasks = tasks;
+        this.log = log;
         this.decisions = decisions;
         this.site = site;
         this.clock = clock;
@@ -62,10 +66,13 @@ public class ReviewService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "There is no post to delete");
         }
         tasks.close(taskId, decision.status());
+        Reason reason = tasks.mainReason(taskId);
         if (decision == Decision.DISMISS) {
+            String text = task.publicationId() == null ? null : site.post(task.publicationId()).map(Post::text).orElse(null);
+            log.action(admin, "DISMISS", about(task.userLogin(), taskId, reason).append("post", task.publicationId())
+                    .append("text", text));
             return;
         }
-        Reason reason = tasks.mainReason(taskId);
         if (task.publicationId() != null) {
             delete(admin, task.publicationId(), taskId, reason);
         }
@@ -89,8 +96,14 @@ public class ReviewService {
     private void delete(String admin, long id, Long task, Reason reason) {
         site.post(id).ifPresent(post -> {
             decisions.addDeletion(admin, post.author(), task, reason, post.text());
+            log.action(admin, "DELETE_POST", about(post.author(), task, reason).append("post", id)
+                    .append("text", post.text()).append("place", post.place()).append("files", post.media().size()));
             site.deletePost(id);
         });
+    }
+
+    private static Document about(String user, Long task, Reason reason) {
+        return new Document("user", user).append("task", task).append("reason", reason.name());
     }
 
     /**
@@ -111,6 +124,7 @@ public class ReviewService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         decisions.addBlock(admin, user.login(), task, reason, period.from(LocalDateTime.now(clock)));
+        log.action(admin, "BLOCK", about(user.login(), task, reason).append("period", period.name()));
     }
 
     /**
@@ -120,7 +134,9 @@ public class ReviewService {
      */
     @Transactional
     public void unblock(String admin, String login) {
-        decisions.liftBlocks(require(login).login());
+        Person user = require(login);
+        decisions.liftBlocks(user.login());
+        log.action(admin, "UNBLOCK", new Document("user", user.login()));
     }
 
     private Person require(String login) {

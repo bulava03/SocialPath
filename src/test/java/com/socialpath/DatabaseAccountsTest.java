@@ -126,6 +126,7 @@ class DatabaseAccountsTest extends MigrationTest {
         refused(superadmin, "SELECT password FROM admin_accounts", "SELECT code_hash FROM admin_accounts",
                 "INSERT INTO admin_accounts (login, password) VALUES ('anna', 'hash')", "SELECT * FROM admin_sessions",
                 "SELECT password FROM users", "SELECT email FROM users", "SELECT * FROM users",
+                "SELECT post_text FROM decisions", "UPDATE decisions SET overturned_by = NULL", "SELECT text FROM appeals",
                 "UPDATE users SET first_name = 'Eve'", "DELETE FROM users", "SELECT * FROM publications",
                 "DELETE FROM site_admins", "DELETE FROM log_outbox", "UPDATE log_outbox SET actor = 'anna'");
     }

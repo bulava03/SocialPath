@@ -1,5 +1,6 @@
 package com.socialpath.admin.review;
 
+import com.socialpath.admin.log.ActionLog;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -17,9 +18,12 @@ public class TaskDistributor {
 
     private final TaskStore tasks;
     private final DecisionStore decisions;
+    private final ActionLog log;
     private final TransactionTemplate transaction;
 
-    public TaskDistributor(TaskStore tasks, DecisionStore decisions, TransactionTemplate transaction) {
+    public TaskDistributor(TaskStore tasks, DecisionStore decisions, ActionLog log,
+                           TransactionTemplate transaction) {
+        this.log = log;
         this.tasks = tasks;
         this.decisions = decisions;
         this.transaction = transaction;
@@ -41,13 +45,24 @@ public class TaskDistributor {
             transaction.executeWithoutResult(status -> give(id));
         }
         for (Long id : decisions.misplaced()) {
-            transaction.executeWithoutResult(status -> decisions.lockOpen(id)
-                    .ifPresent(appeal -> decisions.assign(id, decisions.leastBusy(id))));
+            transaction.executeWithoutResult(status -> giveAppeal(id));
         }
     }
 
     // One transaction per task: the next one counts what this one has got.
     private void give(long id) {
-        tasks.lockOpen(id).ifPresent(task -> tasks.assign(id, tasks.leastBusy(id)));
+        tasks.lockOpen(id).ifPresent(task -> {
+            String admin = tasks.leastBusy(id);
+            tasks.assign(id, admin);
+            log.assignment("task", id, task.userLogin(), task.assigneeLogin(), admin);
+        });
+    }
+
+    private void giveAppeal(long id) {
+        decisions.lockOpen(id).ifPresent(appeal -> {
+            String admin = decisions.leastBusy(id);
+            decisions.assign(id, admin);
+            log.assignment("appeal", id, appeal.userLogin(), appeal.assigneeLogin(), admin);
+        });
     }
 }

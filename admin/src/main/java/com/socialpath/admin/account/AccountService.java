@@ -1,5 +1,7 @@
 package com.socialpath.admin.account;
 
+import com.socialpath.admin.log.ActionLog;
+import org.bson.Document;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,14 +27,16 @@ public class AccountService {
 
     private final JdbcClient jdbc;
     private final PasswordEncoder encoder;
+    private final ActionLog log;
     private final Clock clock;
     private final String nobodysPassword;
 
     private record Stored(String login, String password) {
     }
 
-    public AccountService(JdbcClient jdbc, PasswordEncoder encoder, Clock clock) {
+    public AccountService(JdbcClient jdbc, PasswordEncoder encoder, ActionLog log, Clock clock) {
         this.jdbc = jdbc;
+        this.log = log;
         this.encoder = encoder;
         this.clock = clock;
         this.nobodysPassword = encoder.encode(Secrets.newToken());
@@ -62,6 +66,7 @@ public class AccountService {
         if (right) {
             jdbc.sql("UPDATE admin_accounts SET failed_attempts = 0, locked_until = NULL WHERE login = ?")
                     .param(stored).update();
+            log.action(stored, "SIGN_IN", new Document());
             return Optional.of(stored);
         }
         // MySQL assigns from left to right: the lock sees the old number.
@@ -99,7 +104,10 @@ public class AccountService {
             return Optional.empty();
         }
         jdbc.sql("DELETE FROM admin_sessions WHERE login = ?").param(login).update();
-        return jdbc.sql("SELECT login FROM admin_accounts WHERE login = ?").param(login).query(String.class).optional();
+        String stored = jdbc.sql("SELECT login FROM admin_accounts WHERE login = ?").param(login).query(String.class)
+                .single();
+        log.action(stored, "CHOOSE_PASSWORD", new Document());
+        return Optional.of(stored);
     }
 
     private LocalDateTime now() {

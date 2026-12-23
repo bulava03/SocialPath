@@ -116,6 +116,9 @@ public class MySqlAccounts {
         grant("SELECT (login, has_password), INSERT (login), "
                 + "UPDATE (password, code_hash, code_expires_at, failed_attempts, locked_until)", "admin_accounts", SUPERADMIN);
         grant("SELECT (login), DELETE", "admin_sessions", SUPERADMIN);
+        // How many decisions an administrator has made, and how many were mistaken.
+        grant("SELECT (id, admin_login, overturned_by)", "decisions", SUPERADMIN);
+        grant("SELECT (decision_id)", "appeals", SUPERADMIN);
     }
 
     private void account(String name, String password, String options) {

@@ -78,14 +78,10 @@
     -fx-font-weight: bold;
 }
 
-.appointed, .removed {
-    -fx-min-width: 80px;
+.event {
+    -fx-min-width: 150px;
     -fx-font-weight: bold;
     -fx-text-fill: -sp-brand-active;
-}
-
-.removed {
-    -fx-text-fill: -sp-danger;
 }
 
 .text-field {

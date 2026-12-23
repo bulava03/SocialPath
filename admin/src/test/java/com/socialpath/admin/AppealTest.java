@@ -186,6 +186,37 @@ class AppealTest extends DatabaseTest {
     }
 
     @Test
+    void everythingIsWrittenDown() {
+        jdbc.update("INSERT INTO reports (kind, user_login, reporter_login, reason, created_at) "
+                + "VALUES ('USER', 'alex', 'bob', 'ABUSE', NOW(6))");
+        distributor.distribute();
+        long task = jdbc.queryForObject("SELECT id FROM review_tasks", Long.class);
+        review.decide("ann", task, Decision.BLOCK, BlockPeriod.WEEK);
+        review.unblock("ann", "alex");
+        appeal(latestDecision());
+        appeals.answer("ben", atBens().id(), Verdict.UPHELD, "Right", List.of());
+
+        assertEquals(List.of("ann BLOCK alex WEEK", "ann UNBLOCK alex", "ben UPHOLD alex ann Right"),
+                jdbc.queryForList("""
+                        SELECT CONCAT_WS(' ', actor, action, details->>'$.user', details->>'$.period',
+                            details->>'$.decidedBy', details->>'$.conclusion')
+                        FROM log_outbox WHERE journal = 'ADMIN_ACTIONS' ORDER BY id
+                        """, String.class));
+        assertEquals(List.of("ASSIGN task ann", "ASSIGN appeal ben"), jdbc.queryForList("""
+                SELECT CONCAT_WS(' ', action, IF(details->>'$.task' IS NULL, 'appeal', 'task'), details->>'$.to')
+                FROM log_outbox WHERE journal = 'TASK_ASSIGNMENTS' ORDER BY id
+                """, String.class));
+    }
+
+    @Test
+    void aRefusedDecision_LeavesNoTrace() {
+        jdbc.update("DELETE FROM log_outbox");
+        assertThrows(ResponseStatusException.class, () -> review.block("ann", "nobody", BlockPeriod.DAY, Reason.SPAM));
+        assertThrows(ResponseStatusException.class, () -> review.decide("ann", 404, Decision.DISMISS, null));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM log_outbox", Integer.class));
+    }
+
+    @Test
     void decisionsAboutOthers_AreNotTouched() {
         review.block("ann", "bob", BlockPeriod.FOREVER, Reason.SPAM);
         long bobs = decisions.about("bob").getFirst().id();
