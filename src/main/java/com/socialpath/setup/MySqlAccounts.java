@@ -20,13 +20,14 @@ public class MySqlAccounts {
     private static final String ADMINS_TABLE = "site_admins";
     /** What the site has no business with. */
     private static final Set<String> CLOSED_TO_SITE = Set.of(ADMINS_TABLE, "admin_accounts", "admin_sessions",
-            "review_tasks", "log_outbox");
+            "review_tasks", "log_outbox", "deleted_publications", "deleted_publication_media");
 
     /** What the site passes to the administrators and gets from them, without learning who they are. */
     private static final Map<String, String> SITE_RIGHTS = Map.of(
             "reports", "SELECT (kind, user_login, reporter_login, created_at), "
                     + "INSERT (kind, publication_id, user_login, reporter_login, reason, comment, created_at)",
-            "decisions", "SELECT (id, kind, user_login, reason, post_text, made_at, blocked_until, lifted_at, overturned_by)",
+            "decisions", "SELECT (id, kind, user_login, reason, post_text, made_at, blocked_until, lifted_at, overturned_by, "
+                    + "restorable_until)",
             "appeals", "SELECT (id, decision_id, text, created_at, status, conclusion, closed_at), "
                     + "INSERT (decision_id, text, created_at)");
 
@@ -85,11 +86,15 @@ public class MySqlAccounts {
         grant("SELECT (id, name)", "social_groups", ADMIN);
         grant("SELECT, UPDATE (task_id)", "reports", ADMIN);
         grant("SELECT, INSERT, UPDATE", "review_tasks", ADMIN);
-        grant("INSERT", "deleted_files", ADMIN);
+        // Posts are deleted, put back and deleted for good only through the procedures.
+        grant("SELECT", "deleted_publications", ADMIN);
+        grant("SELECT", "deleted_publication_media", ADMIN);
         grant("SELECT, INSERT, UPDATE (lifted_at, overturned_by)", "decisions", ADMIN);
         // An appeal is answered, but its words stay the user's.
         grant("SELECT, UPDATE (status, assignee_login, assigned_at, conclusion, closed_at)", "appeals", ADMIN);
-        grant("EXECUTE", "PROCEDURE", "delete_thread", ADMIN);
+        for (String procedure : List.of("archive_thread", "restore_thread", "purge_thread")) {
+            grant("EXECUTE", "PROCEDURE", procedure, ADMIN);
+        }
         grant("SELECT, UPDATE (password, code_hash, code_expires_at, failed_attempts, locked_until)", "admin_accounts",
                 ADMIN);
         grant("SELECT, INSERT, UPDATE, DELETE", "admin_sessions", ADMIN);

@@ -1,5 +1,6 @@
 package com.socialpath.web;
 
+import com.socialpath.service.DeletedFiles;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.HandleAvatarService;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,7 @@ public class ImageController {
             "webm", MediaType.parseMediaType("video/webm"));
 
     private final FileStorageService fileStorageService;
+    private final DeletedFiles deletedFiles;
 
     /**
      * Streams a stored file by its id. With size=thumb an avatar is served as
@@ -54,6 +56,10 @@ public class ImageController {
     public ResponseEntity<Resource> getImage(@PathVariable String id,
                                              @RequestParam(name = "size", required = false) String size)
             throws IOException {
+        // The post may still be put back, so the file is on disk, but until then nobody sees it.
+        if (deletedFiles.isHidden(id)) {
+            return ResponseEntity.notFound().build();
+        }
         Resource resource = null;
         if ("thumb".equals(size)) {
             resource = fileStorageService.getFileById(HandleAvatarService.thumbnailIdOf(id));

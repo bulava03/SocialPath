@@ -86,6 +86,15 @@ public class ReviewController {
         return pageOf(login, page);
     }
 
+    @PostMapping("/users/{login}/decisions/{id}/restore")
+    public String restorePost(@AuthenticationPrincipal Admin me, @PathVariable String login, @PathVariable long id,
+                              RedirectAttributes page) {
+        if (!review.restorePost(me.login(), login, id)) {
+            page.addAttribute("notRestored", "");
+        }
+        return pageOf(login, page);
+    }
+
     private static String pageOf(String login, RedirectAttributes page) {
         page.addAttribute("login", login);
         return "redirect:/users";

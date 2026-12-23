@@ -97,6 +97,7 @@ Configuration comes from environment variables:
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `3306`, `socialpath` | MySQL connection |
 | `DB_USER`, `DB_PASSWORD` | `root`, `root` | MySQL credentials |
 | `DB_OWNER_PASSWORD`, `DB_SITE_PASSWORD`, `DB_ADMIN_PASSWORD`, `MONGO_OWNER_PASSWORD`, `MONGO_ADMIN_PASSWORD` | local-only values | Compose only: passwords of the databases' owners, the site and the admin server; set your own outside local use |
+| `DELETED_POSTS_KEPT` | `P6M` | Admin server: how long a post deleted by an administrator can be restored |
 | `SUPERADMIN_PASSWORD` | none | Compose only: password of the superadmin's program, at least 16 characters |
 | `MEDIA_DIR` | `./media` | Uploaded files (a Docker volume in compose) |
 | `JWT_SECRET` | dev-only value | Key for signing session tokens; set your own outside local use |
@@ -219,6 +220,11 @@ SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
   or who reported it. The tasks of a removed administrator go to the others.
 - **Decisions** — dismiss, delete the post, or block the user for a day, a
   week, a month or forever.
+- **Restoring** — a post deleted by an administrator is kept aside, with its
+  replies and files, for six months (`DELETED_POSTS_KEPT`). It comes back
+  exactly as it was when an appeal is satisfied, or when an administrator
+  notices the mistake. After that everything is deleted for good, unless an
+  appeal is still open. What users delete themselves is deleted at once.
 - **Appeals** — considered by another administrator than the one who
   decided. They see the whole chain of decisions about the user and can
   overturn several at once. Every answer has a written conclusion, which the
@@ -237,7 +243,7 @@ SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
 
 ## Database
 
-MySQL with 23 tables, and MongoDB for the log. The schema is versioned with Flyway migrations;
+MySQL with 25 tables, and MongoDB for the log. The schema is versioned with Flyway migrations;
 Hibernate never changes it (`ddl-auto=none`).
 
 - **`users`** — the login is the primary key: it never changes and is
@@ -277,6 +283,10 @@ Hibernate never changes it (`ddl-auto=none`).
   task per post or user.
 - **`decisions`**, **`appeals`** — deleted posts and blocks, each with at most
   one appeal. `users.ban` is the end of the longest block still in force.
+- **`deleted_publications`**, **`deleted_publication_media`** — posts that can
+  still be restored. Stored procedures move a whole thread there and back, so
+  the site's own queries don't have to know about deleted posts. The site
+  doesn't serve files listed in `deleted_files`.
 
 ![Database schema](docs/db-schema.png)
 
@@ -312,7 +322,7 @@ The administrators' part:
   that check how a migration fills in data on an existing database.
   Others check what the database accounts can and cannot do.
 - **Admin server tests** (JUnit, `admin/src/test`) — signing in, distribution
-  of tasks, decisions, appeals and the log, with real databases.
+  of tasks, decisions, appeals, restoring of posts and the log, with real databases.
 - **Superadmin program tests** (JUnit, `superadmin/src/test`) — appointing
   and removing in its real window, up to signing in with the code.
 - **Browser tests** (Playwright, `e2e/`) — sign-up with phone and email

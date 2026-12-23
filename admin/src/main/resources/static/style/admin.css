@@ -340,6 +340,10 @@ h2.title {
     border-bottom: 1px solid var(--line);
 }
 
+.related form {
+    margin-top: 10px;
+}
+
 .related:last-child {
     border-bottom: none;
 }

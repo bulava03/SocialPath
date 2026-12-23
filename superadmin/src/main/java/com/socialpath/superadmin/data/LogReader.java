@@ -27,7 +27,7 @@ public class LogReader {
             Map.entry("NEW_CODE", "New code"), Map.entry("SIGN_IN", "Signed in"),
             Map.entry("CHOOSE_PASSWORD", "Chose a password"), Map.entry("DISMISS", "Dismissed reports"),
             Map.entry("DELETE_POST", "Deleted a post"), Map.entry("BLOCK", "Blocked"),
-            Map.entry("UNBLOCK", "Unblocked"), Map.entry("UPHOLD", "Rejected an appeal"),
+            Map.entry("UNBLOCK", "Unblocked"), Map.entry("RESTORE_POST", "Restored a post"), Map.entry("UPHOLD", "Rejected an appeal"),
             Map.entry("OVERTURN", "Accepted an appeal"), Map.entry("ASSIGN", "Given"),
             Map.entry("REASSIGN", "Passed on"), Map.entry("RETURN", "Taken back"));
 

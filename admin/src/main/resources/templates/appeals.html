@@ -44,7 +44,8 @@
             <div class="actions">
                 <button class="btn btn-soft" name="verdict" value="UPHELD">The decision was right</button>
                 <button class="btn btn-primary" name="verdict" value="OVERTURNED"
-                        th:text="${appeal.decision.inForce} ? 'Mistaken, lift the block' : 'The decision was mistaken'"></button>
+                        th:text="${!appeal.decision.inForce ? 'The decision was mistaken'
+                            : (appeal.decision.block ? 'Mistaken, lift the block' : 'Mistaken, restore the post')}"></button>
             </div>
         </form>
     </article>

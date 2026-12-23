@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Considering appeals. An appeal is about one decision, but the
@@ -56,7 +57,8 @@ public class AppealService {
 
     /**
      * Answers an appeal. The decision may be over long ago: then the answer
-     * is all there is to give.
+     * is all there is to give. Otherwise a mistaken block is lifted, and a
+     * deleted post put back.
      * @param admin the administrator, who must have the appeal
      * @param id the appeal
      * @param verdict whether the decision was right
@@ -88,6 +90,8 @@ public class AppealService {
                 .filter(each -> !each.mistaken() && !admin.equals(each.admin())).map(DecisionView::id).toList();
         decisions.overturn(appeal.decisionId(), appeal.userLogin(), id);
         others.forEach(each -> decisions.overturn(each, appeal.userLogin(), id));
-        log.action(admin, "OVERTURN", entry.append("alsoMistaken", others));
+        List<Long> mistaken = Stream.concat(Stream.of(appeal.decisionId()), others.stream()).toList();
+        log.action(admin, "OVERTURN", entry.append("alsoMistaken", others)
+                .append("restoredPosts", decisions.restorePosts(mistaken)));
     }
 }

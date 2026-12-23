@@ -43,33 +43,61 @@ async function task(page, text) {
     return found;
 }
 
-test("a reported post is seen with its photo and deleted", async ({ browser }) => {
+test("a reported post is deleted with its photo, and comes back after an appeal", async ({ browser }) => {
     test.slow();
     const author = await newUserSession(browser);
     const published = await author.page.request.post("/comments/addUserPublication", {
         multipart: { text: "Buy my watches", media: { name: "a.png", mimeType: "image/png", buffer: PHOTO } },
     });
+    const { id } = await published.json();
     const reader = await newUserSession(browser);
+    await reader.page.request.post("/comments/addCommentUser", { multipart: { idPublication: String(id), text: "How much?" } });
     const words = `Seen it ${author.user.login}`;
-    expect((await reportPost(reader, (await published.json()).id, words)).ok()).toBeTruthy();
+    expect((await reportPost(reader, id, words)).ok()).toBeTruthy();
 
-    const admin = await newAdmin(browser);
-    const reported = await task(admin.page, words);
+    const first = await newAdmin(browser);
+    const reported = await task(first.page, words);
     await expect(reported).toContainText("Buy my watches");
     // Photos are loaded when they come into view.
     await reported.getByAltText("Photo").scrollIntoViewIfNeeded();
     await expect.poll(() => reported.getByAltText("Photo").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
     const photo = await author.page.request.get("/user/authorisation")
         .then(async response => (await response.text()).match(/\/images\/[a-f0-9-]+\.png/)[0]);
+    const photoStatus = async () => (await author.page.request.get(photo)).status();
+    expect(await photoStatus()).toBe(200);
 
     await reported.getByRole("button", { name: "Delete post" }).click();
     await expect(reported).toHaveCount(0);
-    await author.page.goto("/user/authorisation");
-    await expect(post(author.page, "Buy my watches")).toHaveCount(0);
-    // The site removes the file itself, every ten seconds.
-    await expect.poll(async () => (await author.page.request.get(photo)).status(), { timeout: 20_000 }).toBe(404);
+    const { page } = author;
+    await page.goto("/user/authorisation");
+    await expect(post(page, "Buy my watches")).toHaveCount(0);
+    expect(await photoStatus(), "nobody sees the photo by its address either").toBe(404);
 
-    await Promise.all([author, reader, admin].map(session => session.close()));
+    await page.goto("/decisions");
+    await expect(page.getByText(/It can be restored until/)).toBeVisible();
+    await page.getByText("Appeal", { exact: true }).click();
+    await page.getByLabel("Why is the decision wrong?").fill("They are my own watches");
+    await page.getByRole("button", { name: "Send appeal" }).click();
+
+    const second = await newAdmin(browser);
+    const appeal = second.page.locator(".task").filter({ hasText: "They are my own watches" });
+    await expect(async () => {
+        await second.page.goto(`${ADMIN_URL}/appeals`);
+        await expect(appeal).toHaveCount(1, { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(appeal.getByAltText("Photo")).toBeVisible();
+    await appeal.getByLabel("Conclusion").fill("Selling a watch once is not spam");
+    await appeal.getByRole("button", { name: "Mistaken, restore the post" }).click();
+    await expect(appeal).toHaveCount(0);
+
+    await page.goto("/user/authorisation");
+    await expect(post(page, "Buy my watches")).toBeVisible();
+    await expect(post(page, "How much?")).toBeVisible();
+    expect(await photoStatus()).toBe(200);
+    await page.goto("/decisions");
+    await expect(page.getByRole("heading", { name: /and restored on/ })).toBeVisible();
+
+    await Promise.all([author, reader, first, second].map(session => session.close()));
 });
 
 test("a blocked user appeals, another administrator considers it and lifts the block", async ({ browser }) => {
@@ -146,7 +174,7 @@ test("a block can be lifted without an appeal, and appealed against afterwards",
     await admin.close();
 });
 
-test("any post can be deleted from its author's page", async ({ browser }) => {
+test("any post can be deleted from its author's page, and restored there", async ({ browser }) => {
     const author = await newUserSession(browser);
     await author.page.goto("/user/authorisation");
     await publish(author.page, "Never reported");
@@ -155,6 +183,13 @@ test("any post can be deleted from its author's page", async ({ browser }) => {
     await admin.page.locator(".task").filter({ hasText: "Never reported" })
         .getByRole("button", { name: "Delete" }).click();
     await expect(admin.page.getByText("Nothing published.")).toBeVisible();
+    await author.page.reload();
+    await expect(post(author.page, "Never reported")).toHaveCount(0);
+
+    await admin.page.getByRole("button", { name: "Restore post" }).click();
+    await expect(admin.page.getByText(/restored on/)).toBeVisible();
+    await author.page.reload();
+    await expect(post(author.page, "Never reported")).toBeVisible();
 
     await author.close();
     await admin.close();

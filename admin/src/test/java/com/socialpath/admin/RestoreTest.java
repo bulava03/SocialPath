@@ -1,0 +1,197 @@
+package com.socialpath.admin;
+
+import com.socialpath.admin.review.AppealService;
+import com.socialpath.admin.review.DecisionStore;
+import com.socialpath.admin.review.DecisionView;
+import com.socialpath.admin.review.DeletedPostsCleaner;
+import com.socialpath.admin.review.Reason;
+import com.socialpath.admin.review.ReviewService;
+import com.socialpath.admin.review.TaskDistributor;
+import com.socialpath.admin.review.Verdict;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Putting back posts deleted by mistake, for half a year; Ann deletes, Ben considers appeals. */
+class RestoreTest extends DatabaseTest {
+
+    private static final String ALL = "SELECT * FROM publications ORDER BY id";
+    private static final String MEDIA = "SELECT * FROM publication_media ORDER BY publication_id, media_order";
+
+    @Autowired
+    private ReviewService review;
+    @Autowired
+    private AppealService appeals;
+    @Autowired
+    private DecisionStore decisions;
+    @Autowired
+    private TaskDistributor distributor;
+    @Autowired
+    private DeletedPostsCleaner cleaner;
+
+    private long post;
+    private long comment;
+    private long reply;
+
+    @BeforeEach
+    void aThread() {
+        List.of("alex", "bob", "ann", "ben").forEach(this::user);
+        appoint("ann", "CODE");
+        post = add("alex", null, null);
+        comment = add("bob", post, post);
+        reply = add("alex", comment, post);
+        add("bob", post, post);
+        jdbc.update("INSERT INTO publication_media (publication_id, media_order, file_id) "
+                + "VALUES (?, 0, 'a.jpg'), (?, 1, 'b.jpg'), (?, 0, 'c.mp4')", post, post, reply);
+    }
+
+    private long add(String author, Long parent, Long root) {
+        jdbc.update("INSERT INTO publications (author_login, parent_id, root_id, text, created_at) "
+                + "VALUES (?, ?, ?, 'Text', '2026-01-02 03:04:05.678901')", author, parent, root);
+        return jdbc.queryForObject("SELECT MAX(id) FROM publications", Long.class);
+    }
+
+    private int count(String from) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + from, Integer.class);
+    }
+
+    private long delete(long id) {
+        String author = jdbc.queryForObject("SELECT author_login FROM publications WHERE id = ?", String.class, id);
+        review.deletePost("ann", id, Reason.SPAM);
+        return decisions.about(author).getFirst().id();
+    }
+
+    private void appeal(long decision) {
+        jdbc.update("INSERT INTO appeals (decision_id, text, created_at) VALUES (?, 'It was a joke', NOW(6))", decision);
+        appoint("ben", "CODE");
+        distributor.distribute();
+    }
+
+    private void overturn(List<Long> also) {
+        appeals.answer("ben", appeals.openAppeals("ben").getFirst().id(), Verdict.OVERTURNED, "A joke indeed", also);
+    }
+
+    private DecisionView decision(String user, long id) {
+        return decisions.about(user).stream().filter(each -> each.id() == id).findFirst().orElseThrow();
+    }
+
+    @Test
+    void aRestoredThread_IsExactlyAsItWas() {
+        List<Map<String, Object>> before = jdbc.queryForList(ALL);
+        List<Map<String, Object>> media = jdbc.queryForList(MEDIA);
+        long decision = delete(post);
+        assertEquals(0, count("publications"));
+        assertEquals(3, count("deleted_files"));
+        assertEquals(List.of("a.jpg", "b.jpg"),
+                decision("alex", decision).media().stream().map(file -> file.id()).toList());
+
+        assertTrue(review.restorePost("ann", "alex", decision));
+        assertEquals(before, jdbc.queryForList(ALL));
+        assertEquals(media, jdbc.queryForList(MEDIA));
+        assertEquals(0, count("deleted_files") + count("deleted_publications") + count("deleted_publication_media"));
+        assertFalse(decision("alex", decision).isRestorable());
+        assertNotNull(decision("alex", decision).liftedAt());
+        assertThrows(ResponseStatusException.class, () -> review.restorePost("ann", "alex", decision));
+    }
+
+    @Test
+    void aSatisfiedAppeal_RestoresThePost_AndARejectedOneDoesNot() {
+        long first = delete(post);
+        appeal(first);
+        assertTrue(appeals.openAppeals("ben").getFirst().decision().isInForce());
+        appeals.answer("ben", appeals.openAppeals("ben").getFirst().id(), Verdict.UPHELD, "Spam indeed", List.of());
+        assertEquals(0, count("publications"));
+
+        long another = delete(add("alex", null, null));
+        appeal(another);
+        overturn(List.of());
+        assertEquals(1, count("publications"));
+        assertTrue(decision("alex", another).mistaken());
+    }
+
+    @Test
+    void aCommentAndItsPost_DeletedOneAfterTheOther_AreRestoredTogether() {
+        List<Map<String, Object>> before = jdbc.queryForList(ALL);
+        long small = delete(reply);
+        long large = delete(post);
+        // The reply cannot return before the post it is under.
+        assertFalse(review.restorePost("ann", "alex", small));
+        assertTrue(decision("alex", small).isRestorable());
+
+        appeal(small);
+        overturn(List.of(large));
+        assertEquals(before, jdbc.queryForList(ALL));
+    }
+
+    @Test
+    void aComment_WhosePostItsAuthorHasDeleted_StaysDeleted() {
+        long decision = delete(comment);
+        jdbc.update("CALL delete_thread(" + post + ")");
+        appeal(decision);
+        overturn(List.of());
+        assertEquals(0, count("publications"));
+        assertTrue(decision("bob", decision).mistaken());
+        assertNull(decision("bob", decision).liftedAt());
+    }
+
+    @Test
+    void afterHalfAYear_ThePostIsDeletedForGood() {
+        long decision = delete(post);
+        clock.move(Duration.ofDays(170));
+        cleaner.clean();
+        assertTrue(decision("alex", decision).isRestorable());
+
+        clock.move(Duration.ofDays(20));
+        cleaner.clean();
+        assertFalse(decision("alex", decision).isRestorable());
+        assertNull(decision("alex", decision).postText());
+        assertEquals(0, count("deleted_publications") + count("deleted_publication_media"));
+        assertEquals(3, count("deleted_files WHERE expired"));
+        assertThrows(ResponseStatusException.class, () -> review.restorePost("ann", "alex", decision));
+        assertEquals(0, count("log_outbox WHERE details LIKE '%Text%'"), "nor is the text left in the log");
+    }
+
+    @Test
+    void anOpenAppeal_KeepsThePost_UntilItIsAnswered() {
+        long decision = delete(post);
+        clock.move(Duration.ofDays(180));
+        appeal(decision);
+        clock.move(Duration.ofDays(20));
+        cleaner.clean();
+        assertTrue(decision("alex", decision).isRestorable());
+        overturn(List.of());
+        assertEquals(4, count("publications"));
+    }
+
+    @Test
+    void aVeryDeepThread_IsKeptWhole() {
+        long parent = post;
+        for (int i = 0; i < 1100; i++) {
+            parent = add("bob", parent, post);
+        }
+        long decision = delete(post);
+        assertEquals(1104, count("deleted_publications"));
+        assertTrue(review.restorePost("ann", "alex", decision));
+        assertEquals(1104, count("publications"));
+        // Too deep for the cleaning between the tests.
+        delete(post);
+    }
+
+    @Test
+    void someoneElsesDecision_IsNotFound() {
+        long decision = delete(post);
+        assertThrows(ResponseStatusException.class, () -> review.restorePost("ann", "bob", decision));
+    }
+}

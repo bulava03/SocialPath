@@ -55,6 +55,21 @@ class DecisionServiceTest extends MySqlRepositoryTest {
     }
 
     @Test
+    void aDeletedPost_TellsUntilWhenItCanBeRestored() {
+        jdbc.update("INSERT INTO decisions (kind, user_login, reason, post_text, made_at, restorable_until) "
+                + "VALUES ('DELETE_POST', 'alex', 'SPAM', 'A joke', '2026-01-01', '2999-01-01')");
+        assertEquals("Your post was deleted", only().title());
+        assertEquals(2999, only().restorableUntil().getYear());
+
+        jdbc.update("UPDATE decisions SET lifted_at = '2026-01-02'");
+        assertEquals("Your post was deleted, and restored on 2 January 2026, 00:00 (UTC)", only().title());
+        assertNull(only().restorableUntil());
+
+        jdbc.update("UPDATE decisions SET lifted_at = NULL, restorable_until = '2026-01-02'");
+        assertNull(only().restorableUntil());
+    }
+
+    @Test
     void aDecision_IsAppealedAgainstOnce_EvenWhenTheBlockIsOver() {
         long over = block("'2026-01-02'", "NULL");
         decisions.appeal("alex", over, "  I was not rude ");
