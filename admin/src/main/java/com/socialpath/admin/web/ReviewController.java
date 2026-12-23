@@ -3,13 +3,14 @@ package com.socialpath.admin.web;
 import com.socialpath.admin.account.Admin;
 import com.socialpath.admin.review.BlockPeriod;
 import com.socialpath.admin.review.Decision;
+import com.socialpath.admin.review.DecisionStore;
+import com.socialpath.admin.review.Reason;
 import com.socialpath.admin.review.ReviewService;
 import com.socialpath.admin.review.SiteData;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -22,17 +23,13 @@ public class ReviewController {
     private static final int POSTS_SHOWN = 20;
 
     private final ReviewService review;
+    private final DecisionStore decisions;
     private final SiteData site;
 
-    public ReviewController(ReviewService review, SiteData site) {
+    public ReviewController(ReviewService review, DecisionStore decisions, SiteData site) {
         this.review = review;
+        this.decisions = decisions;
         this.site = site;
-    }
-
-    @ModelAttribute
-    void common(@AuthenticationPrincipal Admin me, Model model) {
-        model.addAttribute("me", me);
-        model.addAttribute("periods", BlockPeriod.values());
     }
 
     @GetMapping("/")
@@ -50,7 +47,8 @@ public class ReviewController {
     }
 
     /**
-     * Finds a user by the whole login and shows their latest posts.
+     * Finds a user by the whole login and shows their latest posts and the
+     * decisions about them.
      * @param login the login, or null for the empty form
      * @param model the model to populate
      * @return the page
@@ -61,6 +59,7 @@ public class ReviewController {
             model.addAttribute("login", login);
             site.person(login.strip()).ifPresent(person -> {
                 model.addAttribute("person", person);
+                model.addAttribute("decisions", decisions.about(person.login()));
                 model.addAttribute("posts", site.latestPosts(person.login(), POSTS_SHOWN));
             });
         }
@@ -69,8 +68,8 @@ public class ReviewController {
 
     @PostMapping("/users/{login}/block")
     public String block(@AuthenticationPrincipal Admin me, @PathVariable String login, @RequestParam BlockPeriod period,
-                        RedirectAttributes page) {
-        review.block(me.login(), login, period);
+                        @RequestParam Reason reason, RedirectAttributes page) {
+        review.block(me.login(), login, period, reason);
         return pageOf(login, page);
     }
 
@@ -82,8 +81,8 @@ public class ReviewController {
 
     @PostMapping("/users/{login}/posts/{id}/delete")
     public String deletePost(@AuthenticationPrincipal Admin me, @PathVariable String login, @PathVariable long id,
-                             RedirectAttributes page) {
-        review.deletePost(me.login(), id);
+                             @RequestParam Reason reason, RedirectAttributes page) {
+        review.deletePost(me.login(), id, reason);
         return pageOf(login, page);
     }
 

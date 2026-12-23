@@ -11,10 +11,10 @@ public enum BlockPeriod {
     WEEK("1 week", Period.ofWeeks(1)),
     /** A month. */
     MONTH("1 month", Period.ofMonths(1)),
-    /** Until somebody unblocks them. */
+    /** Without an end: until somebody unblocks them or they win an appeal. */
     FOREVER("Forever", null);
 
-    /** The end of a block without one; the site knows it by the year. */
+    /** How a block without an end is told to the site. */
     static final LocalDateTime NEVER = LocalDateTime.of(9999, 12, 31, 0, 0);
 
     private final String label;
@@ -29,7 +29,12 @@ public enum BlockPeriod {
         return label;
     }
 
+    /**
+     * When a block ends.
+     * @param start when it starts
+     * @return its end, or null for one without an end
+     */
     LocalDateTime from(LocalDateTime start) {
-        return length == null ? NEVER : start.plus(length);
+        return length == null ? null : start.plus(length);
     }
 }

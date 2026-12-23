@@ -6,8 +6,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Turns reports into tasks and gives them to administrators: each to the one
- * with the fewest open ones. It runs every few seconds, as neither the site,
+ * Turns reports into tasks and gives tasks and appeals to administrators:
+ * each to the one with the fewest open ones. It runs every few seconds, as neither the site,
  * which writes reports, nor the superadmin's program, which removes
  * administrators, knows of this server; the tasks of a removed one are simply
  * found without a valid owner in the next round.
@@ -16,10 +16,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class TaskDistributor {
 
     private final TaskStore tasks;
+    private final DecisionStore decisions;
     private final TransactionTemplate transaction;
 
-    public TaskDistributor(TaskStore tasks, TransactionTemplate transaction) {
+    public TaskDistributor(TaskStore tasks, DecisionStore decisions, TransactionTemplate transaction) {
         this.tasks = tasks;
+        this.decisions = decisions;
         this.transaction = transaction;
     }
 
@@ -37,6 +39,10 @@ public class TaskDistributor {
         tasks.closeGone();
         for (Long id : tasks.misplaced()) {
             transaction.executeWithoutResult(status -> give(id));
+        }
+        for (Long id : decisions.misplaced()) {
+            transaction.executeWithoutResult(status -> decisions.lockOpen(id)
+                    .ifPresent(appeal -> decisions.assign(id, decisions.leastBusy(id))));
         }
     }
 

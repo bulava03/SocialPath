@@ -2,6 +2,7 @@ package com.socialpath.admin;
 
 import com.socialpath.admin.review.BlockPeriod;
 import com.socialpath.admin.review.Decision;
+import com.socialpath.admin.review.Reason;
 import com.socialpath.admin.review.ReviewService;
 import com.socialpath.admin.review.SiteData;
 import com.socialpath.admin.review.TaskDistributor;
@@ -232,7 +233,8 @@ class ReviewTest extends DatabaseTest {
         assertTrue(site.latestPosts("alex", 10).isEmpty());
         assertTrue(site.person("alex").orElseThrow().isBlocked());
         assertFalse(site.person("alex").orElseThrow().isBlockedForever());
-        review.block("ann", "alex", BlockPeriod.FOREVER);
+        review.block("ann", "alex", BlockPeriod.FOREVER, Reason.ABUSE);
+        review.block("ann", "alex", BlockPeriod.DAY, Reason.ABUSE);
         assertTrue(site.person("alex").orElseThrow().isBlockedForever());
         review.unblock("ann", "alex");
         assertFalse(site.person("alex").orElseThrow().isBlocked());
@@ -256,7 +258,7 @@ class ReviewTest extends DatabaseTest {
 
     @Test
     void nobody_BlocksThemselves_OrSomeoneWhoIsNotThere() {
-        assertThrows(ResponseStatusException.class, () -> review.block("ann", "ann", BlockPeriod.DAY));
-        assertThrows(ResponseStatusException.class, () -> review.block("ann", "nobody", BlockPeriod.DAY));
+        assertThrows(ResponseStatusException.class, () -> review.block("ann", "ann", BlockPeriod.DAY, Reason.SPAM));
+        assertThrows(ResponseStatusException.class, () -> review.block("ann", "nobody", BlockPeriod.DAY, Reason.SPAM));
     }
 }

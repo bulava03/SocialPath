@@ -3,6 +3,7 @@ package com.socialpath.setup;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** The accounts in MySQL and what each of them may do. */
@@ -20,6 +21,14 @@ public class MySqlAccounts {
     /** What the site has no business with. */
     private static final Set<String> CLOSED_TO_SITE = Set.of(ADMINS_TABLE, "admin_accounts", "admin_sessions",
             "review_tasks", "log_outbox");
+
+    /** What the site passes to the administrators and gets from them, without learning who they are. */
+    private static final Map<String, String> SITE_RIGHTS = Map.of(
+            "reports", "SELECT (kind, user_login, reporter_login, created_at), "
+                    + "INSERT (kind, publication_id, user_login, reporter_login, reason, comment, created_at)",
+            "decisions", "SELECT (id, kind, user_login, reason, post_text, made_at, blocked_until, lifted_at, overturned_by)",
+            "appeals", "SELECT (id, decision_id, text, created_at, status, conclusion, closed_at), "
+                    + "INSERT (decision_id, text, created_at)");
 
     private final JdbcTemplate jdbc;
     private final String database;
@@ -52,9 +61,7 @@ public class MySqlAccounts {
                 jdbc.execute("REVOKE IF EXISTS ALL PRIVILEGES ON TABLE `" + database + "`.`" + table + "` FROM '" + SITE
                         + "'@'%'");
             } else {
-                // Reports are only added: nobody on the site takes one back or rewrites it.
-                grant(table.equals("reports") ? "SELECT (kind, user_login, reporter_login, created_at), "
-                        + "INSERT (kind, publication_id, user_login, reporter_login, reason, comment, created_at)" : "SELECT, INSERT, UPDATE, DELETE", table, SITE);
+                grant(SITE_RIGHTS.getOrDefault(table, "SELECT, INSERT, UPDATE, DELETE"), table, SITE);
             }
         }
         // For deleting threads; the procedure works with its author's rights.
@@ -79,6 +86,9 @@ public class MySqlAccounts {
         grant("SELECT, UPDATE (task_id)", "reports", ADMIN);
         grant("SELECT, INSERT, UPDATE", "review_tasks", ADMIN);
         grant("INSERT", "deleted_files", ADMIN);
+        grant("SELECT, INSERT, UPDATE (lifted_at, overturned_by)", "decisions", ADMIN);
+        // An appeal is answered, but its words stay the user's.
+        grant("SELECT, UPDATE (status, assignee_login, assigned_at, conclusion, closed_at)", "appeals", ADMIN);
         grant("EXECUTE", "PROCEDURE", "delete_thread", ADMIN);
         grant("SELECT, UPDATE (password, code_hash, code_expires_at, failed_attempts, locked_until)", "admin_accounts",
                 ADMIN);

@@ -1,0 +1,53 @@
+/* Administrators' decisions about the user, with appeals. */
+.decisions {
+    width: 100%;
+    max-width: 640px;
+}
+
+.decision {
+    margin-top: 18px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background-color: var(--field);
+    overflow-wrap: anywhere;
+}
+
+.decision h2 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.decision-meta {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.decision blockquote {
+    margin: 10px 0 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--brand);
+    background-color: var(--surface-sunken);
+    white-space: pre-line;
+}
+
+.decision-appeal {
+    margin-top: 12px;
+    font-size: 14px;
+}
+
+.decision-answer {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background-color: var(--brand-soft);
+    font-size: 14px;
+}
+
+.decision details {
+    margin-top: 12px;
+}
+
+.decision summary {
+    list-style: none;
+}

@@ -16,11 +16,13 @@ public class ReviewService {
     private static final int TASKS_SHOWN = 20;
 
     private final TaskStore tasks;
+    private final DecisionStore decisions;
     private final SiteData site;
     private final Clock clock;
 
-    public ReviewService(TaskStore tasks, SiteData site, Clock clock) {
+    public ReviewService(TaskStore tasks, DecisionStore decisions, SiteData site, Clock clock) {
         this.tasks = tasks;
+        this.decisions = decisions;
         this.site = site;
         this.clock = clock;
     }
@@ -60,11 +62,15 @@ public class ReviewService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "There is no post to delete");
         }
         tasks.close(taskId, decision.status());
-        if (decision != Decision.DISMISS && task.publicationId() != null) {
-            site.deletePost(task.publicationId());
+        if (decision == Decision.DISMISS) {
+            return;
+        }
+        Reason reason = tasks.mainReason(taskId);
+        if (task.publicationId() != null) {
+            delete(admin, task.publicationId(), taskId, reason);
         }
         if (decision == Decision.BLOCK) {
-            block(admin, task.userLogin(), period);
+            block(admin, task.userLogin(), period, taskId, reason);
         }
     }
 
@@ -73,30 +79,48 @@ public class ReviewService {
      * administrator; tasks about it close by themselves.
      * @param admin the administrator
      * @param id the post
+     * @param reason why
      */
     @Transactional
-    public void deletePost(String admin, long id) {
-        site.post(id).ifPresent(post -> site.deletePost(post.id()));
+    public void deletePost(String admin, long id, Reason reason) {
+        delete(admin, id, null, reason);
+    }
+
+    private void delete(String admin, long id, Long task, Reason reason) {
+        site.post(id).ifPresent(post -> {
+            decisions.addDeletion(admin, post.author(), task, reason, post.text());
+            site.deletePost(id);
+        });
     }
 
     /**
-     * Blocks a user; if they are blocked already, sets a new end.
+     * Blocks a user. If they are blocked already, the longer block counts.
      * @param admin the administrator
      * @param login the user
      * @param period for how long
+     * @param reason why
      */
     @Transactional
-    public void block(String admin, String login, BlockPeriod period) {
+    public void block(String admin, String login, BlockPeriod period, Reason reason) {
+        block(admin, login, period, null, reason);
+    }
+
+    private void block(String admin, String login, BlockPeriod period, Long task, Reason reason) {
         Person user = require(login);
         if (period == null || user.login().equals(admin)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        site.block(user.login(), period.from(LocalDateTime.now(clock)));
+        decisions.addBlock(admin, user.login(), task, reason, period.from(LocalDateTime.now(clock)));
     }
 
+    /**
+     * Lifts a user's blocks without saying whether they were mistaken.
+     * @param admin the administrator
+     * @param login the user
+     */
     @Transactional
     public void unblock(String admin, String login) {
-        site.block(require(login).login(), null);
+        decisions.liftBlocks(require(login).login());
     }
 
     private Person require(String login) {

@@ -68,7 +68,9 @@ class DatabaseAccountsTest extends MigrationTest {
                 + "SELECT 'PUBLICATION', id, 'anna', 'anna', 'SPAM', NOW(6) FROM publications");
         site.update("CALL delete_thread((SELECT id FROM publications))");
         refused(site, "SELECT * FROM site_admins", "SELECT * FROM admin_accounts", "SELECT * FROM admin_sessions",
-                "SELECT * FROM log_outbox", "SELECT * FROM review_tasks", "SELECT task_id FROM reports", "DELETE FROM reports", "UPDATE reports SET reason = 'SPAM'", "DELETE FROM log_outbox",
+                "SELECT * FROM log_outbox", "SELECT * FROM review_tasks", "SELECT task_id FROM reports",
+                "SELECT admin_login FROM decisions", "UPDATE decisions SET lifted_at = NOW(6)", "DELETE FROM decisions",
+                "SELECT assignee_login FROM appeals", "UPDATE appeals SET status = 'OVERTURNED'", "DELETE FROM reports", "UPDATE reports SET reason = 'SPAM'", "DELETE FROM log_outbox",
                 "INSERT INTO admin_accounts (login, password) VALUES ('anna', 'hash')",
                 "INSERT INTO site_admins (login, appointed_at) VALUES ('anna', NOW(6))",
                 "UPDATE site_admins SET removed_at = NULL",
@@ -101,7 +103,8 @@ class DatabaseAccountsTest extends MigrationTest {
                 "INSERT INTO admin_accounts (login) VALUES ('anna')", "DELETE FROM admin_accounts",
                 "SELECT password FROM users", "SELECT email FROM users", "UPDATE users SET password = 'x'",
                 "SELECT * FROM user_sessions",
-                "UPDATE publications SET text = 'x'", "DELETE FROM reports", "CREATE TABLE another (id INT)");
+                "UPDATE publications SET text = 'x'", "DELETE FROM reports", "DELETE FROM decisions",
+                "UPDATE decisions SET admin_login = NULL", "UPDATE appeals SET text = 'x'", "CREATE TABLE another (id INT)");
     }
 
     @Test

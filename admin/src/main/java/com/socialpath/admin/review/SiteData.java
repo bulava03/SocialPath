@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** The site's posts and users, and the two things done to them: deleting and blocking. */
+/** The site's posts and users. */
 @Repository
 public class SiteData {
 
@@ -87,15 +87,5 @@ public class SiteData {
         for (String file : jdbc.sql("CALL delete_thread(?)").param(id).query(String.class).list()) {
             jdbc.sql("INSERT IGNORE INTO deleted_files (file_id) VALUES (?)").param(file).update();
         }
-    }
-
-    /**
-     * Blocks a user or lifts the block. The site asks about it on every
-     * request, so they are signed out at once.
-     * @param login the user
-     * @param until the end in UTC, or null for no block
-     */
-    public void block(String login, LocalDateTime until) {
-        jdbc.sql("UPDATE users SET ban = ? WHERE login = ?").params(until, login).update();
     }
 }

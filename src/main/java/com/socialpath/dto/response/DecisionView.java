@@ -1,0 +1,19 @@
+package com.socialpath.dto.response;
+
+import java.time.LocalDateTime;
+
+/**
+ * An administrators' decision as the user it is about sees it. Who decided
+ * is not told, and the site itself does not know.
+ * @param id the decision
+ * @param title what was decided
+ * @param reason why
+ * @param postText the text of the deleted post, or null
+ * @param madeAt when, in UTC
+ * @param appeal the user's appeal, or null when there is none
+ * @param mistaken whether the decision was found mistaken
+ * @param conclusion the administrators' answer, or null while there is none
+ */
+public record DecisionView(long id, String title, String reason, String postText, LocalDateTime madeAt,
+                           String appeal, boolean mistaken, String conclusion) {
+}

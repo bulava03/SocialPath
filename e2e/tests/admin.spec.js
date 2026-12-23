@@ -70,32 +70,78 @@ test("a reported post is seen with its photo and deleted", async ({ browser }) =
     await Promise.all([author, reader, admin].map(session => session.close()));
 });
 
-test("a reported user is blocked, signed out and told so; the block can be lifted", async ({ browser }) => {
+test("a blocked user appeals, another administrator considers it and lifts the block", async ({ browser }) => {
+    test.slow();
     const rude = await newUserSession(browser);
     const reader = await newUserSession(browser);
     const words = `Rude to ${rude.user.login}`;
     await reader.page.request.post(`/reports/user/${rude.user.login}`, { form: { reason: "ABUSE", comment: words } });
 
-    const admin = await newAdmin(browser);
-    const reported = await task(admin.page, words);
+    const first = await newAdmin(browser);
+    const reported = await task(first.page, words);
     await reported.getByLabel("Block for").selectOption({ label: "Forever" });
     await reported.getByRole("button", { name: "Block user" }).click();
     await expect(reported).toHaveCount(0);
 
-    await rude.page.goto("/user/authorisation");
-    await expect(rude.page).toHaveURL(/\/$/);
-    const signIn = async () => (await rude.page.request.post("/auth/login",
-        { form: { login: rude.user.login, password: PASSWORD } })).text();
-    expect(await signIn()).toContain("This account is blocked.");
+    // Signed out at once; the right password now opens only the decisions.
+    const { page } = rude;
+    const signIn = async () => {
+        await page.goto("/");
+        await page.locator("#login").fill(rude.user.login);
+        await page.locator("#password").fill(PASSWORD);
+        await page.getByRole("button", { name: "Sign in" }).click();
+    };
+    await page.goto("/user/authorisation");
+    await expect(page).toHaveURL(/\/$/);
+    await signIn();
+    await expect(page.getByRole("heading", { name: "Your account is blocked" })).toBeVisible();
+    await page.getByText("Appeal", { exact: true }).click();
+    await page.getByLabel("Why is the decision wrong?").fill("It was a joke");
+    await page.getByRole("button", { name: "Send appeal" }).click();
+    await expect(page.getByText("The appeal is being considered.")).toBeVisible();
+    await page.goto("/user/authorisation");
+    await expect(page).toHaveURL(/\/$/);
 
+    const second = await newAdmin(browser);
+    const appeal = second.page.locator(".task").filter({ hasText: "It was a joke" });
+    await expect(async () => {
+        await second.page.goto(`${ADMIN_URL}/appeals`);
+        await expect(appeal).toHaveCount(1, { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(appeal).toContainText(words);
+    await appeal.getByLabel("Conclusion").fill("A joke indeed");
+    await appeal.getByRole("button", { name: "Mistaken, lift the block" }).click();
+    await expect(appeal).toHaveCount(0);
+
+    await signIn();
+    await expect(page).toHaveURL(/authorisation/);
+    await page.locator("#usericon").click();
+    await page.getByRole("link", { name: "Administrators' decisions" }).click();
+    await expect(page.getByText("The decision was mistaken.")).toBeVisible();
+    await expect(page.getByText("A joke indeed")).toBeVisible();
+
+    await Promise.all([rude, reader, first, second].map(session => session.close()));
+});
+
+test("a block can be lifted without an appeal, and appealed against afterwards", async ({ browser }) => {
+    const user = await newUserSession(browser);
+    const admin = await newAdmin(browser);
     await admin.page.getByRole("link", { name: "Users" }).click();
-    await admin.page.getByLabel("Login").fill(rude.user.login);
+    await admin.page.getByLabel("Login").fill(user.user.login);
     await admin.page.getByRole("button", { name: "Find" }).click();
+    await admin.page.getByRole("button", { name: "Block", exact: true }).click();
     await admin.page.getByRole("button", { name: "Unblock" }).click();
     await expect(admin.page.getByText("Not blocked")).toBeVisible();
-    expect(await signIn()).not.toContain("This account is blocked.");
 
-    await Promise.all([rude, reader, admin].map(session => session.close()));
+    await user.page.goto("/decisions");
+    await expect(user.page.getByRole("heading", { name: /the block was lifted/ })).toBeVisible();
+    await user.page.getByText("Appeal", { exact: true }).click();
+    await user.page.getByLabel("Why is the decision wrong?").fill("I did nothing");
+    await user.page.getByRole("button", { name: "Send appeal" }).click();
+    await expect(user.page.getByText("The appeal is being considered.")).toBeVisible();
+
+    await user.close();
+    await admin.close();
 });
 
 test("any post can be deleted from its author's page", async ({ browser }) => {

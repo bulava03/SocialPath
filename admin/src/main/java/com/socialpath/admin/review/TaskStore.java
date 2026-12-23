@@ -6,7 +6,6 @@ import org.springframework.stereotype.Repository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -26,9 +25,6 @@ public class TaskStore {
             FROM review_tasks WHERE assignee_login = ? AND status = 'OPEN'
                 AND (publication_id IS NOT NULL OR kind = 'USER')
             """;
-    private static final Map<String, String> REASONS = Map.of("SPAM", "Spam", "ABUSE", "Insults or threats",
-            "INAPPROPRIATE", "Inappropriate content", "IMPERSONATION", "Pretends to be someone else",
-            "OTHER", "Something else");
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -158,8 +154,19 @@ public class TaskStore {
 
     List<TaskView.Reported> reportsOf(long task) {
         return jdbc.sql("SELECT reason, comment, created_at FROM reports WHERE task_id = ? ORDER BY id").param(task)
-                .query((row, number) -> new TaskView.Reported(REASONS.get(row.getString("reason")),
+                .query((row, number) -> new TaskView.Reported(Reason.valueOf(row.getString("reason")).getLabel(),
                         row.getString("comment"), row.getObject("created_at", LocalDateTime.class))).list();
+    }
+
+    /**
+     * Why a task was opened, for the decision made on it.
+     * @param task the task
+     * @return the reason most of the reports give, the first of them when there are several
+     */
+    Reason mainReason(long task) {
+        return Reason.valueOf(jdbc.sql("""
+                SELECT reason FROM reports WHERE task_id = ? GROUP BY reason ORDER BY COUNT(*) DESC, MIN(id) LIMIT 1
+                """).param(task).query(String.class).single());
     }
 
     private LocalDateTime now() {

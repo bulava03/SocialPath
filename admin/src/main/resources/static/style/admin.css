@@ -305,3 +305,51 @@ h2.title {
 .more {
     text-align: center;
 }
+
+/* ---------- decisions and appeals ---------- */
+
+.task h2 {
+    margin: 16px 0 6px;
+    font-size: 16px;
+}
+
+.tag {
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-active);
+    font-size: 13px;
+}
+
+.answer {
+    padding: 14px 0 0;
+}
+
+.answer .btn {
+    margin: 0;
+}
+
+.answer summary {
+    color: var(--brand-active);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.related {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.related:last-child {
+    border-bottom: none;
+}
+
+.also {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.also input {
+    width: auto;
+}

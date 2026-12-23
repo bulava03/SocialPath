@@ -3,7 +3,6 @@ package com.socialpath;
 import com.socialpath.entity.PhoneCode;
 import com.socialpath.entity.User;
 import com.socialpath.entity.UserSession;
-import com.socialpath.exception.UserBannedException;
 import com.socialpath.security.AuthCookie;
 import com.socialpath.security.CredentialsCheck;
 import com.socialpath.security.JwtTokenProvider;
@@ -21,11 +20,12 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.ui.ExtendedModelMap;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -80,21 +80,27 @@ class AuthControllerTest {
     }
 
     @Test
-    void login_ToABlockedAccount_TellsUntilWhen() {
+    void login_ToABlockedAccount_OpensOnlyTheDecisions() {
         User bob = new User();
         bob.setLogin("bob");
         bob.setPassword("hash");
-        when(userService.findByLogin("bob")).thenReturn(bob);
         bob.setBan(LocalDateTime.of(2999, 1, 5, 10, 30));
-        UserBannedException refused = assertThrows(UserBannedException.class,
-                () -> controller.login("bob", "right", new ExtendedModelMap(), request, response));
-        assertEquals("This account is blocked until 5 January 2999, 10:30 (UTC).", refused.getMessage());
+        when(userService.findByLogin("bob")).thenReturn(bob);
 
-        bob.setBan(LocalDateTime.of(9999, 12, 31, 0, 0));
-        refused = assertThrows(UserBannedException.class,
-                () -> controller.login("bob", "right", new ExtendedModelMap(), request, response));
-        assertEquals("This account is blocked.", refused.getMessage());
+        assertEquals("redirect:/decisions", controller.login("bob", "right", new ExtendedModelMap(), request, response));
+
         verify(sessionService, never()).open(any(), any(), any());
+        AuthCookie cookies = new AuthCookie(jwtTokenProvider, "token");
+        String cookie = response.getHeader(HttpHeaders.SET_COOKIE);
+        assertTrue(cookie.startsWith("appeals=") && cookie.contains("Path=/decisions") && cookie.contains("HttpOnly"));
+        String pass = cookie.substring("appeals=".length(), cookie.indexOf(';'));
+        assertEquals(Optional.of("bob"), cookies.appealing(pass));
+        assertEquals(Optional.empty(), cookies.appealing("forged"));
+        assertEquals(Optional.empty(), cookies.appealing(null));
+        // The token of a session is not a pass, and the pass is not a session.
+        assertEquals(Optional.empty(), cookies.appealing(jwtTokenProvider.createToken("bob", "some-session",
+                Instant.now().plusSeconds(60))));
+        assertEquals("appeals-only", jwtTokenProvider.parse(pass).sessionId());
     }
 
     @Test

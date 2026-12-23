@@ -20,5 +20,23 @@
 <select name="period" aria-label="Block for" th:fragment="periods">
     <option th:each="period : ${periods}" th:value="${period.name()}" th:text="${period.label}"></option>
 </select>
+
+<select name="reason" aria-label="Reason" th:fragment="reasons">
+    <option th:each="reason : ${reasons}" th:value="${reason.name()}" th:text="${reason.label}"></option>
+</select>
+
+<!-- A decision and how it stands now. -->
+<div class="decision" th:fragment="decision(decision)">
+    <p><strong th:text="${!decision.block ? 'Post deleted' : (decision.blockedUntil == null ? 'Blocked forever'
+            : 'Blocked until ' + #temporals.format(decision.blockedUntil, 'dd.MM.yyyy HH:mm') + ' UTC')}"></strong>
+        <span class="tag" th:if="${decision.mistaken}">mistaken</span>
+        <span class="tag" th:if="${decision.liftedAt != null}"
+              th:text="'lifted on ' + ${#temporals.format(decision.liftedAt, 'dd.MM.yyyy')}"></span>
+        <span class="tag" th:if="${decision.over and decision.liftedAt == null}">over</span></p>
+    <p class="muted" th:text="${decision.reason.label + ' · ' + #temporals.format(decision.madeAt, 'dd.MM.yyyy HH:mm')
+        + ' UTC · by ' + (decision.admin ?: 'a former administrator')}"></p>
+    <div class="post" th:if="${!#strings.isEmpty(decision.postText)}"><p class="text" th:text="${decision.postText}"></p></div>
+    <p class="muted" th:if="${decision.conclusion != null}" th:text="'Appealed: ' + ${decision.conclusion}"></p>
+</div>
 </body>
 </html>

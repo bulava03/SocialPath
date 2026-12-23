@@ -37,6 +37,9 @@ test.describe("reports", () => {
     test("the site has no administrators' pages, and its accounts do not open their server", async ({ browser }) => {
         const { page, user, close } = await newUserSession(browser);
         expect((await page.goto("/admin/tasks")).status()).toBe(404);
+        await page.context().clearCookies();
+        await page.goto("/decisions");
+        await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 
         await page.goto(ADMIN_URL);
         await page.getByLabel("Login").fill(user.login);

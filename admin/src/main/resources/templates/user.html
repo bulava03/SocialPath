@@ -25,20 +25,32 @@
                     <button class="btn btn-soft">Unblock</button>
                 </form>
                 <form method="post" th:unless="${person.blocked}" th:action="@{/users/{login}/block(login=${person.login})}">
+                    <select th:replace="~{parts :: reasons}"></select>
                     <select th:replace="~{parts :: periods}"></select>
                     <button class="btn btn-danger">Block</button>
                 </form>
             </div>
         </div>
 
+        <th:block th:unless="${#lists.isEmpty(decisions)}">
+            <h2 class="title">Decisions</h2>
+            <div class="panel task">
+                <div class="related" th:each="decision : ${decisions}">
+                    <div th:replace="~{parts :: decision(${decision})}"></div>
+                </div>
+            </div>
+        </th:block>
+
         <h2 class="title">Latest posts and comments</h2>
         <article class="panel task" th:each="post : ${posts}">
             <p class="muted" th:text="${post.place + ', ' + #temporals.format(post.createdAt, 'dd.MM.yyyy HH:mm')}"></p>
             <div th:replace="~{parts :: post(${post})}"></div>
-            <form class="actions" method="post"
-                  th:action="@{/users/{login}/posts/{id}/delete(login=${person.login},id=${post.id})}">
-                <button class="btn btn-danger">Delete</button>
-            </form>
+            <div class="actions">
+                <form method="post" th:action="@{/users/{login}/posts/{id}/delete(login=${person.login},id=${post.id})}">
+                    <select th:replace="~{parts :: reasons}"></select>
+                    <button class="btn btn-danger">Delete</button>
+                </form>
+            </div>
         </article>
         <p class="panel empty" th:if="${#lists.isEmpty(posts)}">Nothing published.</p>
     </th:block>
