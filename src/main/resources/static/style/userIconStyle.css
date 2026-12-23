@@ -1,6 +1,48 @@
+/* The bell with the number of unread notifications, left of the avatar. */
+.bell {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    margin-left: auto;
+    border-radius: 50%;
+    color: var(--header-ink);
+}
+
+.bell::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    background-color: currentColor;
+    -webkit-mask: var(--icon-bell) center / contain no-repeat;
+    mask: var(--icon-bell) center / contain no-repeat;
+}
+
+.bell:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+.bell-count {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background-color: var(--danger);
+    color: var(--text-on-danger);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+
+.bell-count[hidden] {
+    display: none;
+}
+
 /* The avatar button at the right end of the header opens the user menu. */
 .userIcon {
-    margin-left: auto;
+    margin-left: 0;
 }
 
 .usericon-button {

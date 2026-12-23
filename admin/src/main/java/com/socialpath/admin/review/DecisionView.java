@@ -15,17 +15,39 @@ import java.util.List;
  * @param blockedUntil the end of the block, or null for one without an end
  * @param liftedAt when the block was lifted before its end or the post put back, or null
  * @param mistaken whether it has been overturned
- * @param appeal the words of its own appeal, or null
- * @param conclusion the answer to that appeal, or null
+ * @param appeals its appeals so far, the first one first
  * @param over whether a block has run out by itself
- * @param restorableUntil until when the deleted post is kept, or null when it is not (any more)
+ * @param restorableUntil until when the deleted post can be put back, or null when it cannot (any more)
  * @param moot whether the deleted comment has lost its place for good, and the decision its subject
  * @param media the files of the deleted post, while it is kept
  */
 public record DecisionView(long id, String kind, String admin, Long taskId, Reason reason, String postText,
                            LocalDateTime madeAt, LocalDateTime blockedUntil, LocalDateTime liftedAt, boolean mistaken,
-                           String appeal, String conclusion, boolean over, LocalDateTime restorableUntil, boolean moot,
+                           List<Instance> appeals, boolean over, LocalDateTime restorableUntil, boolean moot,
                            List<Post.Media> media) {
+
+    /**
+     * An appeal and its answer. The decision itself is the first instance.
+     * @param number 2 or 3
+     * @param admin who answered or is to answer, or null
+     * @param text the user's words
+     * @param status OPEN, UPHELD, OVERTURNED or CLOSED
+     * @param conclusion the answer, or null
+     */
+    public record Instance(int number, String admin, String text, String status, String conclusion) {
+
+        /**
+         * Whether this answer makes the decision final.
+         * @return true when the third administrator has found it right as well
+         */
+        public boolean isLastWord() {
+            return number == 3 && "UPHELD".equals(status);
+        }
+    }
+
+    public boolean isFinal() {
+        return appeals.stream().anyMatch(Instance::isLastWord);
+    }
 
     public boolean isBlock() {
         return "BLOCK".equals(kind);

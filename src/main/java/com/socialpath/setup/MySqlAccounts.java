@@ -28,9 +28,10 @@ public class MySqlAccounts {
                     + "closed_at), INSERT (kind, publication_id, post_ref, parent_ref, user_login, reporter_login, reason, "
                     + "comment, created_at)",
             "decisions", "SELECT (id, kind, user_login, reason, post_text, made_at, blocked_until, lifted_at, overturned_by, "
-                    + "restorable_until, moot_at)",
-            "appeals", "SELECT (id, decision_id, text, created_at, status, conclusion, closed_at), "
-                    + "INSERT (decision_id, text, created_at)");
+                    + "restorable_until, moot_at, moot_reason)",
+            "appeals", "SELECT (id, decision_id, instance, text, created_at, status, conclusion, closed_at), "
+                    + "INSERT (decision_id, instance, text, created_at)",
+            "notifications", "SELECT, UPDATE (read_at)");
 
     private final JdbcTemplate jdbc;
     private final String database;
@@ -87,10 +88,11 @@ public class MySqlAccounts {
         grant("SELECT (id, name)", "social_groups", ADMIN);
         grant("SELECT, UPDATE (task_id, outcome, closed_at)", "reports", ADMIN);
         grant("SELECT, INSERT, UPDATE", "review_tasks", ADMIN);
+        grant("SELECT, INSERT", "notifications", ADMIN);
         // Posts are deleted, put back and deleted for good only through the procedures.
         grant("SELECT", "deleted_publications", ADMIN);
         grant("SELECT", "deleted_publication_media", ADMIN);
-        grant("SELECT, INSERT, UPDATE (lifted_at, overturned_by, moot_at)", "decisions", ADMIN);
+        grant("SELECT, INSERT, UPDATE (lifted_at, overturned_by, moot_at, moot_reason)", "decisions", ADMIN);
         // An appeal is answered, but its words stay the user's.
         grant("SELECT, UPDATE (status, assignee_login, assigned_at, conclusion, closed_at)", "appeals", ADMIN);
         for (String procedure : List.of("archive_thread", "restore_thread", "purge_thread", "forget_post")) {

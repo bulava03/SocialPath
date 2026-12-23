@@ -75,7 +75,9 @@ class RestoreTest extends DatabaseTest {
     }
 
     private void appeal(long decision) {
-        jdbc.update("INSERT INTO appeals (decision_id, text, created_at) VALUES (?, 'It was a joke', NOW(6))", decision);
+        jdbc.update("INSERT INTO appeals (decision_id, instance, text, created_at) "
+                + "SELECT ?, COALESCE(MAX(instance), 1) + 1, 'It was a joke', NOW(6) FROM appeals WHERE decision_id = ?",
+                decision, decision);
         appoint("ben", "CODE");
         distributor.distribute();
     }
@@ -102,6 +104,8 @@ class RestoreTest extends DatabaseTest {
         assertEquals(before, jdbc.queryForList(ALL));
         assertEquals(media, jdbc.queryForList(MEDIA));
         assertEquals(0, count("deleted_files") + count("deleted_publications") + count("deleted_publication_media"));
+        assertEquals(List.of("alex POST_DELETED", "alex POST_RESTORED"),
+                jdbc.queryForList("SELECT CONCAT(user_login, ' ', kind) FROM notifications ORDER BY id", String.class));
         assertFalse(decision("alex", decision).isRestorable());
         assertNotNull(decision("alex", decision).liftedAt());
         assertThrows(ResponseStatusException.class, () -> review.restorePost("ann", "alex", decision));
@@ -137,7 +141,7 @@ class RestoreTest extends DatabaseTest {
     }
 
     @Test
-    void whenThePostAboveIsGone_TheAppealIsClosed_AndNothingIsKept() {
+    void whenThePostAboveIsGone_TheAppealIsClosed_AndTheTextGoesWhenItsTimeComes() {
         long decision = delete(comment);
         appeal(decision);
         cleaner.closeMoot();
@@ -147,7 +151,13 @@ class RestoreTest extends DatabaseTest {
         cleaner.closeMoot();
         assertEquals(0, appeals.countOpenAppeals("ben"));
         assertEquals("CLOSED", jdbc.queryForObject("SELECT status FROM appeals", String.class));
+        assertEquals(1, count("notifications WHERE user_login = 'bob' AND kind = 'APPEAL_CLOSED'"));
         assertTrue(decision("bob", decision).moot());
+        assertFalse(decision("bob", decision).isRestorable());
+        cleaner.clean();
+        assertEquals("Text", decision("bob", decision).postText());
+        clock.move(Duration.ofDays(190));
+        cleaner.clean();
         assertNull(decision("bob", decision).postText());
         assertEquals(0, count("deleted_publications"));
         assertEquals(List.of("decision", "appeal"), jdbc.queryForList("""
@@ -169,10 +179,48 @@ class RestoreTest extends DatabaseTest {
         clock.move(Duration.ofDays(190));
         cleaner.clean();
         cleaner.closeMoot();
-        assertTrue(decision("alex", small).moot() && decision("bob", middle).moot());
+        assertEquals("PARENT_EXPIRED", reasonOf(middle));
+        assertEquals("PARENT_EXPIRED", reasonOf(small));
         assertFalse(decision("alex", large).moot());
         assertEquals("Text", decision("alex", large).postText());
         assertEquals(0, count("appeals WHERE status = 'OPEN'"));
+    }
+
+    private String reasonOf(long decision) {
+        return jdbc.queryForObject("SELECT moot_reason FROM decisions WHERE id = ?", String.class, decision);
+    }
+
+    /** Has a decision confirmed by two more administrators. */
+    private void makeFinal(long decision) {
+        jdbc.update("INSERT INTO appeals (decision_id, instance, text, created_at, status, conclusion, closed_at) "
+                + "VALUES (?, 2, 'No', NOW(6), 'UPHELD', 'Yes', NOW(6)), (?, 3, 'No', NOW(6), 'UPHELD', 'Yes', NOW(6))",
+                decision, decision);
+    }
+
+    @Test
+    void whenThePostAboveIsDeletedByAFinalDecision_TheAppealIsClosed() {
+        long small = delete(reply);
+        long large = delete(post);
+        appeal(small);
+        cleaner.closeMoot();
+        assertEquals(1, appeals.countOpenAppeals("ben"));
+
+        makeFinal(large);
+        cleaner.closeMoot();
+        assertEquals("PARENT_FINAL", reasonOf(small));
+        assertEquals(0, appeals.countOpenAppeals("ben"));
+        assertFalse(decision("alex", large).isRestorable());
+        assertThrows(ResponseStatusException.class, () -> review.restorePost("ann", "alex", large));
+    }
+
+    @Test
+    void theWholeChain_IsClosed_WhenItsTopIsGone() {
+        long small = delete(reply);
+        long middle = delete(comment);
+        jdbc.update("CALL delete_thread(" + post + ")");
+        cleaner.closeMoot();
+        assertTrue(decision("bob", middle).moot() && decision("alex", small).moot());
+        assertEquals("PARENT_GONE", reasonOf(small));
     }
 
     @Test

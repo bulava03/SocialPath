@@ -71,7 +71,12 @@ yourself. A theme chosen in one version is there in the other.
 - **Reports and appeals** — users report posts, comments and people, and
   follow what has become of their reports. The
   administrators' decisions about a user are listed with their reasons, and
-  each can be appealed against, also when a block is already over.
+  each can be appealed against, also when a block is already over. A bell in
+  the header tells about deleted and restored posts, answers to appeals and
+  closed reports.
+- **Blocked accounts** — signing in still works, but leads to a screen about
+  the block, from where it can be appealed against. Only a permanent block
+  confirmed by three administrators leaves nothing but that screen.
 
 ## Running it
 
@@ -150,8 +155,10 @@ carries a fresh token in the `X-Auth-Token` header.
 | `PUT`, `DELETE /api/groups/{id}/admins/{login}` | Appoint and demote admins |
 | `GET /api/search?text=` | People and groups |
 | `POST /api/posts/{id}/reports`, `POST /api/users/{login}/reports` | Report with `{"reason", "comment"}` |
-| `GET /api/me/reports`, `GET /api/me/moderation` | Sent reports and their outcome; whether there is anything to see |
-| `GET /api/decisions`, `POST /api/decisions/{id}/appeal` | Administrators' decisions about the user; appeal with `{"text"}`. A blocked user opens them with the `appealPass` that comes instead of signing in |
+| `GET /api/me/moderation` | The block of the account, the number of unread notifications, and what else there is to see |
+| `GET /api/me/reports` | Sent reports and their outcome |
+| `GET /api/me/notifications`, `POST .../read` | Notifications |
+| `GET /api/me/decisions`, `POST /api/me/decisions/{id}/appeal` | Administrators' decisions about the user; appeal with `{"text"}` |
 | `GET`, `POST /api/me/profile` | Personal information |
 | `POST /api/me/password` | Change the password |
 | `GET /api/me/contacts`, `POST /phone/code`, `/phone/confirm`, `/email/link` | Confirm the phone and email |
@@ -229,14 +236,16 @@ SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
   notices the mistake. After that it is deleted for good, unless an appeal is
   still open; only the text stays while the decision can be appealed against.
   What users delete themselves is deleted at once.
-- **Lost subject** — when the post above a deleted comment is gone for good,
-  there is no place to restore the comment to. The appeal is then closed with
-  this reason, and so are open reports about posts that are gone.
-- **Appeals** — considered by another administrator than the one who
-  decided. They see the whole chain of decisions about the user and can
-  overturn several at once. Every answer has a written conclusion, which the
-  user reads. An appeal is considered to the end even if the block is over or
-  has been lifted.
+- **Lost subject** — an appeal for a deleted comment is closed without an
+  answer when there is nowhere to restore the comment to: its author has
+  deleted the post above it, that post was not restored in time, or three
+  administrators have agreed that it stays deleted. Open reports about posts
+  that are gone are closed as well.
+- **Appeals** — a decision is final once three different administrators have
+  found it right: the one who made it and two who rejected appeals. Each sees
+  the whole chain of decisions about the user and can overturn several at
+  once. Every answer has a written conclusion, which the user reads. An appeal
+  is considered to the end even if the block is over or has been lifted.
 - **Log** — appointments, decisions and assignments are three collections in
   MongoDB. An event is written to MySQL (`log_outbox`) in the transaction of
   the action itself, and a row is deleted only after MongoDB has confirmed it.
@@ -250,7 +259,7 @@ SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
 
 ## Database
 
-MySQL with 25 tables, and MongoDB for the log. The schema is versioned with Flyway migrations;
+MySQL with 26 tables, and MongoDB for the log. The schema is versioned with Flyway migrations;
 Hibernate never changes it (`ddl-auto=none`).
 
 - **`users`** — the login is the primary key: it never changes and is
@@ -288,8 +297,8 @@ Hibernate never changes it (`ddl-auto=none`).
 - **`reports`**, **`review_tasks`** — the site only adds reports, the admin
   server makes tasks of them. Unique keys on generated columns allow one open
   task per post or user.
-- **`decisions`**, **`appeals`** — deleted posts and blocks, each with at most
-  one appeal. `users.ban` is the end of the longest block still in force.
+- **`decisions`**, **`appeals`** — deleted posts and blocks, each with up to
+  two appeals; **`notifications`** tell users about them. `users.ban` is the end of the longest block still in force.
 - **`deleted_publications`**, **`deleted_publication_media`** — posts that can
   still be restored. Stored procedures move a whole thread there and back, so
   the site's own queries don't have to know about deleted posts. The site

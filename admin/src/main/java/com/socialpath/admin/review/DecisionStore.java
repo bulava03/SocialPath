@@ -1,5 +1,6 @@
 package com.socialpath.admin.review;
 
+import com.socialpath.admin.review.NotificationStore.Kind;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -19,7 +20,8 @@ import java.util.Optional;
 /**
  * Decisions about users and the appeals against them. An administrator is
  * eligible for an appeal while they are active, unless it is their own, or
- * the decision is theirs, or they were among those who reported the case.
+ * the decision is theirs, they have answered an earlier appeal against it, or
+ * they were among those who reported the case.
  */
 @Repository
 public class DecisionStore {
@@ -27,15 +29,20 @@ public class DecisionStore {
     private static final String ELIGIBLE = """
              a.active AND a.login <> d.user_login AND NOT (d.admin_login <=> a.login) AND NOT EXISTS (
                 SELECT 1 FROM reports r WHERE r.task_id = d.task_id AND r.reporter_login = a.login)
+             AND NOT EXISTS (
+                SELECT 1 FROM appeals e WHERE e.decision_id = d.id AND e.id <> p.id AND e.assignee_login = a.login)
             """;
     private static final String DECISIONS = """
-            SELECT d.*, p.text AS appeal, p.conclusion,
-                EXISTS (SELECT 1 FROM deleted_publications x WHERE x.decision_id = d.id) AS kept
-            FROM decisions d LEFT JOIN appeals p ON p.decision_id = d.id
+            SELECT d.*, EXISTS (SELECT 1 FROM deleted_publications x WHERE x.decision_id = d.id) AS kept FROM decisions d
+            """;
+    /** Whether three administrators have found a decision right; %s stands for its table. */
+    private static final String FINAL = """
+            EXISTS (SELECT 1 FROM appeals f WHERE f.decision_id = %s.id AND f.instance = 3 AND f.status = 'UPHELD')
             """;
 
     private final JdbcClient jdbc;
     private final SiteData site;
+    private final NotificationStore notifications;
     private final Clock clock;
     private final Period kept;
 
@@ -46,10 +53,11 @@ public class DecisionStore {
      * @param userLogin who appeals
      * @param assigneeLogin whose it is, or null
      * @param taskId the case, or null
+     * @param instance 2, or 3 for the last one
      * @param text the words of the appeal
      * @param createdAt when
      */
-    record Appeal(long id, long decisionId, String userLogin, String assigneeLogin, Long taskId, String text,
+    record Appeal(long id, long decisionId, String userLogin, String assigneeLogin, Long taskId, int instance, String text,
                   LocalDateTime createdAt) {
     }
 
@@ -57,12 +65,15 @@ public class DecisionStore {
      * Creates the store.
      * @param jdbc the database
      * @param site the site's posts, for the files of deleted ones
+     * @param notifications tells users about what is decided
      * @param clock the time, in UTC
      * @param kept how long a deleted post can be put back
      */
-    public DecisionStore(JdbcClient jdbc, SiteData site, Clock clock, @Value("${app.review.deleted-posts-kept}") Period kept) {
+    public DecisionStore(JdbcClient jdbc, SiteData site, NotificationStore notifications, Clock clock,
+                         @Value("${app.review.deleted-posts-kept}") Period kept) {
         this.jdbc = jdbc;
         this.site = site;
+        this.notifications = notifications;
         this.clock = clock;
         this.kept = kept;
     }
@@ -82,8 +93,9 @@ public class DecisionStore {
                 VALUES ('DELETE_POST', ?, ?, ?, ?, ?, ?, ?, ?)
                 """).params(post.author(), admin, task, reason.name(), post.text(), now(), now().plus(kept), post.parentId())
                 .update(decision);
-        jdbc.sql("CALL archive_thread(?, ?)").params(post.id(), Objects.requireNonNull(decision.getKey()).longValue())
-                .query(String.class).list();
+        long id = Objects.requireNonNull(decision.getKey()).longValue();
+        jdbc.sql("CALL archive_thread(?, ?)").params(post.id(), id).query(String.class).list();
+        notifications.aboutDecision(post.author(), Kind.POST_DELETED, id);
     }
 
     /**
@@ -95,13 +107,20 @@ public class DecisionStore {
     List<Long> restorePosts(Collection<Long> wanted) {
         // A post before the comments under it, which may have been deleted by decisions of their own.
         List<Long> kept = jdbc.sql("""
-                SELECT decision_id FROM deleted_publications WHERE decision_id IN (:wanted)
-                GROUP BY decision_id ORDER BY MIN(id)
+                SELECT x.decision_id FROM deleted_publications x JOIN decisions d ON d.id = x.decision_id
+                WHERE x.decision_id IN (:wanted) AND d.moot_at IS NULL GROUP BY x.decision_id ORDER BY MIN(x.id)
                 """).param("wanted", wanted).query(Long.class).list();
-        List<Long> restored = kept.stream()
-                .filter(each -> jdbc.sql("CALL restore_thread(?)").param(each).query(Boolean.class).single()).toList();
-        restored.forEach(each -> jdbc.sql("UPDATE decisions SET lifted_at = ? WHERE id = ?").params(now(), each).update());
-        return restored;
+        return kept.stream().filter(this::restorePost).toList();
+    }
+
+    private boolean restorePost(long decision) {
+        if (!jdbc.sql("CALL restore_thread(?)").param(decision).query(Boolean.class).single()) {
+            return false;
+        }
+        jdbc.sql("UPDATE decisions SET lifted_at = ? WHERE id = ?").params(now(), decision).update();
+        String author = jdbc.sql("SELECT user_login FROM decisions WHERE id = ?").param(decision).query(String.class).single();
+        notifications.aboutDecision(author, Kind.POST_RESTORED, decision);
+        return true;
     }
 
     /**
@@ -126,16 +145,19 @@ public class DecisionStore {
     }
 
     /**
-     * Finds the decisions whose post cannot be put back any more and whose
-     * appeal has been answered: nobody needs the text now.
+     * Finds the decisions whose post is not kept any more, and which cannot
+     * be appealed against either, being final, overturned or about nothing:
+     * nobody needs the text now.
      * @return the decisions
      */
     List<Long> settled() {
         return jdbc.sql("""
-                SELECT d.id FROM decisions d JOIN appeals p ON p.decision_id = d.id
-                WHERE d.kind = 'DELETE_POST' AND d.post_text IS NOT NULL AND d.lifted_at IS NULL AND p.status <> 'OPEN'
+                SELECT d.id FROM decisions d
+                WHERE d.kind = 'DELETE_POST' AND d.post_text IS NOT NULL AND d.lifted_at IS NULL
+                    AND (d.overturned_by IS NOT NULL OR d.moot_at IS NOT NULL OR %s)
+                    AND NOT EXISTS (SELECT 1 FROM appeals p WHERE p.decision_id = d.id AND p.status = 'OPEN')
                     AND NOT EXISTS (SELECT 1 FROM deleted_publications x WHERE x.decision_id = d.id)
-                """).query(Long.class).list();
+                """.formatted(FINAL.formatted("d"))).query(Long.class).list();
     }
 
     void forgetText(long decision) {
@@ -147,44 +169,68 @@ public class DecisionStore {
      * @param id the decision
      * @param userLogin whose comment it was
      * @param appealId its open appeal, or null
+     * @param reason PARENT_GONE, PARENT_EXPIRED or PARENT_FINAL
      */
-    record Moot(long id, String userLogin, Long appealId) {
+    record Moot(long id, String userLogin, Long appealId, String reason) {
     }
 
     /**
      * Finds the deleted comments that have lost their place for good: what
-     * they answered is neither on the site nor kept to be put back.
+     * they answered has been deleted by its author, or stays deleted by a
+     * final decision, or is itself under something of the kind.
      * @return the decisions they were deleted with
      */
     List<Moot> moot() {
         return jdbc.sql("""
-                SELECT d.id, d.user_login, p.id AS appeal_id FROM decisions d
+                SELECT d.id, d.user_login, p.id AS appeal_id,
+                    CASE WHEN above.id IS NULL THEN 'PARENT_GONE' ELSE COALESCE(above.moot_reason, 'PARENT_FINAL') END AS reason
+                FROM decisions d
                 LEFT JOIN appeals p ON p.decision_id = d.id AND p.status = 'OPEN'
+                LEFT JOIN deleted_publications x ON x.id = d.parent_ref
+                LEFT JOIN decisions above ON above.id = x.decision_id
                 WHERE d.kind = 'DELETE_POST' AND d.moot_at IS NULL AND d.lifted_at IS NULL AND d.parent_ref IS NOT NULL
-                    AND NOT EXISTS (SELECT 1 FROM publications x WHERE x.id = d.parent_ref)
-                    AND NOT EXISTS (SELECT 1 FROM deleted_publications x WHERE x.id = d.parent_ref)
-                """).query(Moot.class).list();
+                    AND NOT EXISTS (SELECT 1 FROM publications y WHERE y.id = d.parent_ref)
+                    AND (above.id IS NULL OR above.moot_at IS NOT NULL OR above.overturned_by IS NULL AND %s)
+                """.formatted(FINAL.formatted("above"))).query(Moot.class).list();
     }
 
     /**
-     * Closes a decision that is about nothing any more, with its appeal, and
-     * deletes what was kept for them.
+     * Finds the deleted comments under a post that is about to be deleted for good.
+     * @param decision the decision the post was deleted with
+     * @return the decisions the comments were deleted with
+     */
+    List<Moot> under(long decision) {
+        return jdbc.sql("""
+                SELECT d.id, d.user_login, p.id AS appeal_id, 'PARENT_EXPIRED' AS reason FROM decisions d
+                JOIN deleted_publications x ON x.id = d.parent_ref AND x.decision_id = ?
+                LEFT JOIN appeals p ON p.decision_id = d.id AND p.status = 'OPEN'
+                WHERE d.kind = 'DELETE_POST' AND d.moot_at IS NULL AND d.lifted_at IS NULL
+                """).param(decision).query(Moot.class).list();
+    }
+
+    /**
+     * Closes a decision that is about nothing any more, and its appeal without
+     * an answer. What was kept is deleted when its time comes, like everything else.
      * @param decision the decision
      */
-    void closeMoot(long decision) {
-        jdbc.sql("UPDATE decisions SET moot_at = ? WHERE id = ?").params(now(), decision).update();
+    void closeMoot(Moot decision) {
+        jdbc.sql("UPDATE decisions SET moot_at = ?, moot_reason = ? WHERE id = ?")
+                .params(now(), decision.reason(), decision.id()).update();
         jdbc.sql("UPDATE appeals SET status = 'CLOSED', closed_at = ? WHERE decision_id = ? AND status = 'OPEN'")
-                .params(now(), decision).update();
-        purgePost(decision);
-        forgetText(decision);
+                .params(now(), decision.id()).update();
+        if (decision.appealId() != null) {
+            notifications.aboutDecision(decision.userLogin(), Kind.APPEAL_CLOSED, decision.id());
+        }
     }
 
     void addBlock(String admin, String user, Long task, Reason reason, LocalDateTime until) {
+        KeyHolder decision = new GeneratedKeyHolder();
         jdbc.sql("""
                 INSERT INTO decisions (kind, user_login, admin_login, task_id, reason, made_at, blocked_until)
                 VALUES ('BLOCK', ?, ?, ?, ?, ?, ?)
-                """).params(user, admin, task, reason.name(), now(), until).update();
+                """).params(user, admin, task, reason.name(), now(), until).update(decision);
         applyBlocks(user);
+        notifications.aboutDecision(user, Kind.BLOCKED, Objects.requireNonNull(decision.getKey()).longValue());
     }
 
     /**
@@ -193,11 +239,14 @@ public class DecisionStore {
      * @param user the user
      */
     void liftBlocks(String user) {
-        jdbc.sql("""
+        int lifted = jdbc.sql("""
                 UPDATE decisions SET lifted_at = ? WHERE user_login = ? AND kind = 'BLOCK' AND lifted_at IS NULL
                     AND (blocked_until IS NULL OR blocked_until > ?)
                 """).params(now(), user, now()).update();
         applyBlocks(user);
+        if (lifted > 0) {
+            notifications.aboutDecision(user, Kind.UNBLOCKED, null);
+        }
     }
 
     /**
@@ -241,11 +290,21 @@ public class DecisionStore {
 
     private DecisionView read(ResultSet row) throws SQLException {
         LocalDateTime until = time(row, "blocked_until");
+        List<DecisionView.Instance> appeals = instancesOf(row.getLong("id"));
+        boolean restorable = row.getBoolean("kept") && row.getObject("moot_at") == null
+                && appeals.stream().noneMatch(DecisionView.Instance::isLastWord);
         return new DecisionView(row.getLong("id"), row.getString("kind"), row.getString("admin_login"),
                 row.getObject("task_id", Long.class), Reason.valueOf(row.getString("reason")), row.getString("post_text"),
                 time(row, "made_at"), until, time(row, "lifted_at"), row.getObject("overturned_by") != null,
-                row.getString("appeal"), row.getString("conclusion"), until != null && !until.isAfter(now()),
-                row.getBoolean("kept") ? time(row, "restorable_until") : null, row.getObject("moot_at") != null, site.deletedMedia(row.getLong("id")));
+                appeals, until != null && !until.isAfter(now()),
+                restorable ? time(row, "restorable_until") : null, row.getObject("moot_at") != null, site.deletedMedia(row.getLong("id")));
+    }
+
+    private List<DecisionView.Instance> instancesOf(long decision) {
+        return jdbc.sql("""
+                SELECT instance AS number, assignee_login AS admin, text, status, conclusion FROM appeals
+                WHERE decision_id = ? ORDER BY instance
+                """).param(decision).query(DecisionView.Instance.class).list();
     }
 
     private static LocalDateTime time(ResultSet row, String column) throws SQLException {
@@ -280,7 +339,8 @@ public class DecisionStore {
 
     private static String appeals(String condition) {
         return """
-                SELECT p.id, p.decision_id, d.user_login, p.assignee_login, d.task_id, p.text, p.created_at
+                SELECT p.id, p.decision_id, d.user_login, p.assignee_login, d.task_id, p.instance, p.text,
+                    p.created_at
                 FROM appeals p JOIN decisions d ON d.id = p.decision_id WHERE\s""" + condition;
     }
 

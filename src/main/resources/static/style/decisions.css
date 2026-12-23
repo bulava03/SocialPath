@@ -18,6 +18,10 @@
     font-size: 16px;
 }
 
+.decision h2 a {
+    color: var(--brand-active);
+}
+
 .decision-meta {
     color: var(--text-muted);
     font-size: 13px;
@@ -50,4 +54,105 @@
 
 .decision summary {
     list-style: none;
+}
+
+/* The block of the account, above everything else. */
+.block {
+    margin-bottom: 24px;
+    padding: 20px 22px 20px 74px;
+    border-radius: var(--radius-sm);
+    background: var(--block-soft) no-repeat;
+    position: relative;
+    overflow-wrap: anywhere;
+}
+
+.block::before {
+    content: "";
+    position: absolute;
+    top: 20px;
+    left: 22px;
+    width: 34px;
+    height: 34px;
+    background-color: var(--block-ink);
+    -webkit-mask: var(--block-icon) center / contain no-repeat;
+    mask: var(--block-icon) center / contain no-repeat;
+}
+
+.block-temporary {
+    --block-soft: var(--brand-soft);
+    --block-ink: var(--brand-active);
+    --block-icon: var(--icon-clock);
+}
+
+.block-permanent {
+    --block-soft: var(--danger-soft);
+    --block-ink: var(--danger);
+    --block-icon: var(--icon-lock);
+}
+
+/* Nothing more can be done about it: a firm edge instead of a hint. */
+.block-final {
+    border: 2px solid var(--block-ink);
+}
+
+.block h1 {
+    margin: 0 0 4px;
+    color: var(--block-ink);
+    font-size: 20px;
+}
+
+.block-reason {
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.block blockquote {
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--block-ink);
+    white-space: pre-line;
+}
+
+/* Alone on the screen. */
+.decisions > .block:only-child {
+    margin: 0;
+}
+
+/* The header while the account is blocked. */
+.blocked-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+    margin-left: auto;
+}
+
+.blocked-nav form {
+    margin: 0;
+}
+
+.blocked-nav a,
+.blocked-nav button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--header-ink);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.blocked-nav a:hover,
+.blocked-nav button:hover {
+    text-decoration: underline;
+}
+
+.notification-appeal {
+    margin-top: 12px;
+}
+
+.decision-unread {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-soft);
 }

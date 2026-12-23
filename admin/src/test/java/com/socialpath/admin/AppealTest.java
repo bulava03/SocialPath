@@ -58,7 +58,9 @@ class AppealTest extends DatabaseTest {
     }
 
     private void appeal(long decision) {
-        jdbc.update("INSERT INTO appeals (decision_id, text, created_at) VALUES (?, 'It was a joke', NOW(6))", decision);
+        jdbc.update("INSERT INTO appeals (decision_id, instance, text, created_at) "
+                + "SELECT ?, COALESCE(MAX(instance), 1) + 1, 'It was a joke', NOW(6) FROM appeals WHERE decision_id = ?",
+                decision, decision);
     }
 
     /** Lets Ben in, who gets the appeals: they are against Ann's decisions. */
@@ -111,7 +113,7 @@ class AppealTest extends DatabaseTest {
 
         assertFalse(isBlocked());
         assertTrue(decision(decision).mistaken());
-        assertEquals("A misunderstanding", decision(decision).conclusion());
+        assertEquals("A misunderstanding", decision(decision).appeals().getFirst().conclusion());
         assertEquals(0, appeals.countOpenAppeals("ben"));
     }
 
@@ -122,6 +124,39 @@ class AppealTest extends DatabaseTest {
         appeals.answer("ben", atBens().id(), Verdict.UPHELD, "Those were threats", List.of());
         assertTrue(isBlocked());
         assertFalse(decision(latestDecision()).mistaken());
+    }
+
+    private List<String> told(String user) {
+        return jdbc.queryForList("SELECT kind FROM notifications WHERE user_login = ? ORDER BY id", String.class, user);
+    }
+
+    @Test
+    void theThirdInstance_GoesToAThirdAdministrator() {
+        block(BlockPeriod.FOREVER);
+        long decision = latestDecision();
+        appeal(decision);
+        appeals.answer("ben", atBens().id(), Verdict.UPHELD, "Those were threats", List.of());
+        appeal(decision);
+        distributor.distribute();
+        assertEquals(0, appeals.countOpenAppeals("ann") + appeals.countOpenAppeals("ben"), "both have had their say");
+
+        user("carol");
+        appoint("carol", "CODE");
+        distributor.distribute();
+        AppealView last = appeals.openAppeals("carol").getFirst();
+        assertEquals(3, last.instance());
+        assertEquals("Those were threats", last.decision().appeals().getFirst().conclusion());
+        appeals.answer("carol", last.id(), Verdict.OVERTURNED, "No, a joke", List.of());
+        assertFalse(isBlocked());
+        assertEquals(List.of("BLOCKED", "APPEAL_REJECTED", "APPEAL_ACCEPTED"), told("alex"));
+    }
+
+    @Test
+    void lifting_IsTold_OnlyWhenThereWasSomethingToLift() {
+        review.unblock("ann", "alex");
+        block(BlockPeriod.DAY);
+        review.unblock("ann", "alex");
+        assertEquals(List.of("BLOCKED", "UNBLOCKED"), told("alex"));
     }
 
     @Test

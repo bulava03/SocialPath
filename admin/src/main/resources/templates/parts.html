@@ -32,6 +32,7 @@
     <p><strong th:text="${!decision.block ? 'Post deleted' : (decision.blockedUntil == null ? 'Blocked forever'
             : 'Blocked until ' + #temporals.format(decision.blockedUntil, 'dd.MM.yyyy HH:mm') + ' UTC')}"></strong>
         <span class="tag" th:if="${decision.mistaken}">mistaken</span>
+        <span class="tag" th:if="${decision.final}">final, 3 of 3</span>
         <span class="tag" th:if="${decision.moot}">closed: what it answered is gone</span>
         <span class="tag" th:if="${decision.liftedAt != null}"
               th:text="${(decision.block ? 'lifted' : 'restored') + ' on ' + #temporals.format(decision.liftedAt, 'dd.MM.yyyy')}"></span>
@@ -44,7 +45,9 @@
     </div>
     <p class="muted" th:if="${decision.restorable}"
        th:text="'Can be restored until ' + ${#temporals.format(decision.restorableUntil, 'dd.MM.yyyy')}"></p>
-    <p class="muted" th:if="${decision.conclusion != null}" th:text="'Appealed: ' + ${decision.conclusion}"></p>
+    <p class="muted" th:each="appeal : ${decision.appeals}" th:if="${appeal.conclusion != null}"
+       th:text="${(appeal.status == 'UPHELD' ? 'Confirmed by ' : 'Overturned by ') + (appeal.admin ?: 'a former administrator')
+        + ' (instance ' + appeal.number + ' of 3): ' + appeal.conclusion}"></p>
 </div>
 </body>
 </html>

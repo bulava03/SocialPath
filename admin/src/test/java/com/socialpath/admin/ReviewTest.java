@@ -228,6 +228,8 @@ class ReviewTest extends DatabaseTest {
         distribute();
         assertEquals("ACTION_TAKEN", outcomeFor("bob"));
         assertEquals("PARENT_GONE", outcomeFor("carol"));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_login = 'carol' "
+                + "AND report_id IS NOT NULL", Integer.class), "told once");
     }
 
     // ---------- decisions ----------

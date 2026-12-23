@@ -3,8 +3,11 @@ package com.socialpath;
 import com.socialpath.dto.response.FeedPage;
 import com.socialpath.dto.response.PublicationPresentable;
 import com.socialpath.dto.response.RepliesPage;
+import com.socialpath.dto.response.BlockView;
 import com.socialpath.dto.response.DecisionView;
+import com.socialpath.dto.response.NotificationView;
 import com.socialpath.dto.response.ReportView;
+import com.socialpath.security.SecurityUser;
 import com.socialpath.entity.PhoneCode;
 import com.socialpath.entity.Publication;
 import com.socialpath.entity.User;
@@ -31,6 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Sign-in and reading feeds through the API. */
@@ -64,16 +68,15 @@ class ApiTest extends ApiTestSupport {
     }
 
     @Test
-    void login_PhoneNotConfirmedOrBanned_IsRefusedWithoutASession() throws Exception {
+    void login_PhoneNotConfirmed_IsRefusedWithoutASession() throws Exception {
         user("pending").setPendingSince(LocalDateTime.now());
         user("older").setPhone("+12015550177");
-        user("banned").setBan(LocalDateTime.now().plusDays(1));
 
         PhoneCode code = new PhoneCode("older");
         code.setPhone("+12015550177");
         when(phoneVerification.requestCode(any(User.class))).thenReturn(code);
 
-        for (String login : List.of("pending", "older", "banned")) {
+        for (String login : List.of("pending", "older")) {
             mvc.perform(login(credentials(login, "right")))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.error").isNotEmpty());
@@ -82,39 +85,52 @@ class ApiTest extends ApiTestSupport {
     }
 
     @Test
-    void aBlockedUser_GetsAPass_ForTheDecisionsAlone() throws Exception {
-        user("banned").setBan(LocalDateTime.of(9999, 12, 31, 0, 0));
-        String answer = mvc.perform(login(credentials("banned", "right"))).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("This account is blocked."))
-                .andReturn().getResponse().getContentAsString();
-        String pass = "Bearer " + answer.replaceAll(".*\"appealPass\":\"([^\"]+)\".*", "$1");
-        when(decisions.about("banned")).thenReturn(List.of(new DecisionView(3, "Your account is blocked", "Spam", null,
-                LocalDateTime.of(2026, 1, 2, 3, 4), null, false, null, null, false)));
+    void aBlockedUser_SignsIn_ButGetsOnlyWhatIsAboutTheBlock() throws Exception {
+        anna.setBan(LocalDateTime.of(9999, 12, 31, 0, 0));
+        when(users.loadUserByUsername("anna")).thenReturn(SecurityUser.fromUser(anna));
+        when(decisions.blockOf(anna)).thenReturn(new BlockView("Your account is blocked permanently", "Note", true, false,
+                "Spam", null));
+        when(notifications.unread("anna")).thenReturn(2);
+        when(decisions.about("anna")).thenReturn(List.of(new DecisionView(3, "Your account is blocked", "Spam", null,
+                LocalDateTime.of(2026, 1, 2, 3, 4), null, DecisionView.State.APPEALABLE, 1, List.of(), null)));
 
-        mvc.perform(get("/api/decisions").header(HttpHeaders.AUTHORIZATION, pass)).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].title").value("Your account is blocked"))
+        mvc.perform(login(credentials("anna", "right"))).andExpect(status().isOk());
+        mvc.perform(signedIn(get("/api/me/moderation"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.block.title").value("Your account is blocked permanently"))
+                .andExpect(jsonPath("$.block.lastWord").value(false)).andExpect(jsonPath("$.unread").value(2));
+        mvc.perform(signedIn(get("/api/me/decisions"))).andExpect(jsonPath("$[0].state").value("APPEALABLE"))
                 .andExpect(jsonPath("$[0].madeAt").value("2026-01-02T03:04:00Z"));
-        mvc.perform(post("/api/decisions/3/appeal").header(HttpHeaders.AUTHORIZATION, pass)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Mistake\"}")).andExpect(status().isNoContent());
-        verify(decisions).appeal("banned", 3, "Mistake");
-
-        for (String closed : List.of("/api/auth/me", "/api/me/reports", "/api/me/moderation", "/api/me/profile")) {
-            mvc.perform(get(closed).header(HttpHeaders.AUTHORIZATION, pass)).andExpect(status().isUnauthorized());
+        mvc.perform(signedIn(post("/api/me/decisions/3/appeal")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"Mistake\"}")).andExpect(status().isNoContent());
+        verify(decisions).appeal(anna, 3, "Mistake");
+        for (String open : List.of("/api/auth/me", "/api/me/reports", "/api/me/notifications")) {
+            mvc.perform(signedIn(get(open))).andExpect(status().isOk());
         }
-        mvc.perform(get("/api/decisions")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/decisions").header(HttpHeaders.AUTHORIZATION, "Bearer forged"))
-                .andExpect(status().isUnauthorized());
+
+        for (String closed : List.of("/api/me/profile", "/api/me/sessions", "/api/users/anna", "/api/search?text=a")) {
+            mvc.perform(signedIn(get(closed))).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.blocked").value(true));
+        }
+        mvc.perform(signedIn(post("/api/posts").param("text", "Hi"))).andExpect(status().isForbidden());
+        mvc.perform(signedIn(post("/reports/user/bob"))).andExpect(status().isForbidden());
+        mvc.perform(signedIn(get("/user/authorisation"))).andExpect(redirectedUrl("/decisions"));
+        mvc.perform(get("/api/me/decisions")).andExpect(status().isUnauthorized());
     }
 
     @Test
-    void decisionsAndReports_OfTheSignedInUser() throws Exception {
+    void reportsAndNotifications_OfTheSignedInUser() throws Exception {
         when(reports.anyOf("anna")).thenReturn(true);
-        when(reports.of("anna")).thenReturn(List.of(new ReportView(true, "bob", "Bob", "Text", "Spam", null,
-                LocalDateTime.of(2026, 1, 2, 3, 4), "Being considered", null)));
+        LocalDateTime time = LocalDateTime.of(2026, 1, 2, 3, 4);
+        when(reports.of("anna")).thenReturn(List.of(new ReportView(7, true, "bob", "Bob", "Text", "Spam", null, time,
+                "Being considered", null)));
+        when(notifications.of("anna")).thenReturn(List.of(new NotificationView(9, "Restored", null, time, true, 3L, null, true)));
         mvc.perform(signedIn(get("/api/me/moderation"))).andExpect(jsonPath("$.reports").value(true))
-                .andExpect(jsonPath("$.decisions").value(false));
+                .andExpect(jsonPath("$.block").doesNotExist());
         mvc.perform(signedIn(get("/api/me/reports"))).andExpect(jsonPath("$[0].state").value("Being considered"));
-        mvc.perform(signedIn(get("/api/decisions"))).andExpect(status().isOk());
+        mvc.perform(signedIn(get("/api/me/notifications"))).andExpect(jsonPath("$[0].decisionId").value(3));
+        mvc.perform(signedIn(post("/api/me/notifications/read")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"latest\":9}")).andExpect(status().isNoContent());
+        verify(notifications).markRead("anna", 9);
     }
 
     @Test

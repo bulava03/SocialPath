@@ -9,6 +9,7 @@ import com.socialpath.exception.RestExceptionHandler;
 import com.socialpath.media.AvatarImageProcessor;
 import com.socialpath.repository.UserThemeRepository;
 import com.socialpath.security.AuthCookie;
+import com.socialpath.security.BlockedAccessHandler;
 import com.socialpath.security.CredentialsCheck;
 import com.socialpath.security.JwtAuthenticationEntryPoint;
 import com.socialpath.security.JwtTokenFilter;
@@ -21,6 +22,7 @@ import com.socialpath.service.EmailVerificationService;
 import com.socialpath.service.FileStorageService;
 import com.socialpath.service.GroupService;
 import com.socialpath.service.HandleAvatarService;
+import com.socialpath.service.NotificationService;
 import com.socialpath.service.PhoneVerificationService;
 import com.socialpath.service.ProfileService;
 import com.socialpath.service.RegistrationService;
@@ -30,7 +32,6 @@ import com.socialpath.service.SessionService;
 import com.socialpath.service.ThemeService;
 import com.socialpath.service.UserService;
 import com.socialpath.sms.DemoSmsGateway;
-import com.socialpath.web.DecisionReader;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,6 +74,8 @@ abstract class ApiTestSupport {
     protected GroupService groupService;
     protected ReportService reports;
     protected DecisionService decisions;
+    protected NotificationService notifications;
+    protected UserDetailsService users;
     protected PhoneVerificationService phoneVerification;
     protected EmailVerificationService emailVerification;
     protected HandleAvatarService avatars;
@@ -98,6 +101,7 @@ abstract class ApiTestSupport {
         groupService = mock(GroupService.class);
         reports = mock(ReportService.class);
         decisions = mock(DecisionService.class);
+        notifications = mock(NotificationService.class);
         phoneVerification = mock(PhoneVerificationService.class);
         emailVerification = mock(EmailVerificationService.class);
         avatars = mock(HandleAvatarService.class);
@@ -106,7 +110,7 @@ abstract class ApiTestSupport {
         images = mock(AvatarImageProcessor.class);
         when(themes.save(any())).thenAnswer(call -> call.getArgument(0));
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
-        UserDetailsService users = mock(UserDetailsService.class);
+        users = mock(UserDetailsService.class);
         tokens = new JwtTokenProvider(users, SECRET, "token");
 
         anna = user("anna");
@@ -133,6 +137,7 @@ abstract class ApiTestSupport {
         context.registerBean(LocalValidatorFactoryBean.class);
         context.registerBean(ReportService.class, () -> reports);
         context.registerBean(DecisionService.class, () -> decisions);
+        context.registerBean(NotificationService.class, () -> notifications);
         context.registerBean(GroupService.class, () -> groupService);
         context.registerBean(SearchService.class, () -> searchService);
         context.registerBean(PasswordEncoder.class, () -> passwordEncoder);
@@ -140,7 +145,7 @@ abstract class ApiTestSupport {
         context.registerBean(AuthCookie.class, () -> new AuthCookie(tokens, "token"));
         new AnnotatedBeanDefinitionReader(context).register(WebConfig.class, SecurityConfig.class, JwtTokenFilter.class,
                 JwtAuthenticationEntryPoint.class, CredentialsCheck.class, RestExceptionHandler.class,
-                DecisionReader.class,
+                BlockedAccessHandler.class,
                 RegistrationService.class, ProfileService.class, ThemeService.class);
         new ClassPathBeanDefinitionScanner(context).scan("com.socialpath.web.rest.api");
         context.refresh();

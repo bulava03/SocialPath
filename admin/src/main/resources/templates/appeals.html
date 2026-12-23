@@ -17,7 +17,7 @@
         </div>
         <div class="post"><p class="text" th:text="${appeal.text}"></p></div>
 
-        <h2>Against the decision</h2>
+        <h2 th:text="${appeal.instance == 3} ? 'The last appeal, your answer is final' : 'Against the decision'"></h2>
         <div th:replace="~{parts :: decision(${appeal.decision})}"></div>
         <p class="muted" th:unless="${appeal.decision.inForce}">There is nothing left to undo; the conclusion is what matters.</p>
         <ul class="list" th:unless="${appeal.reports.isEmpty()}">
@@ -33,7 +33,7 @@
                 <div class="related" th:each="other : ${appeal.related}">
                     <div th:replace="~{parts :: decision(${other})}"></div>
                     <p class="muted" th:if="${other.taskId != null and other.taskId == appeal.decision.taskId}">The same case.</p>
-                    <label class="also" th:if="${!other.mistaken and other.admin != me.login}">
+                    <label class="also" th:if="${!other.mistaken and !other.final and other.admin != me.login}">
                         <input type="checkbox" name="also" th:value="${other.id}"> Mistaken as well
                     </label>
                 </div>

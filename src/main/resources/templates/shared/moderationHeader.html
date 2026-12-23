@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- The header of the pages that stay open to a user with a blocked account:
+     the usual one, or while the account is blocked only what they can open. -->
+<th:block th:fragment="header">
+    <div th:if="${block == null}" th:insert="~{shared/layout2 :: #layoutHeader}"></div>
+    <header th:unless="${block == null}" id="layoutHeader">
+        <div class="navbar-header"><a href="/decisions">SocialPath</a></div>
+        <nav class="blocked-nav">
+            <th:block th:unless="${block.lastWord}">
+                <a href="/decisions">Decisions</a>
+                <a href="/reports">My reports</a>
+                <a href="/notifications">Notifications</a>
+            </th:block>
+            <form method="post" action="/auth/logout"><button type="submit">Log out</button></form>
+        </nav>
+    </header>
+</th:block>
+
+<!-- The block itself: a clock for one with an end, a lock for one without. -->
+<section class="block" th:fragment="block" th:if="${block != null}"
+         th:classappend="${(block.permanent ? 'block-permanent' : 'block-temporary') + (block.finalDecision ? ' block-final' : '')}">
+    <h1 th:text="${block.title}"></h1>
+    <p class="block-reason" th:if="${block.reason != null}" th:text="'Reason: ' + ${block.reason}"></p>
+    <p th:text="${block.note}"></p>
+    <blockquote th:if="${block.finalDecision and block.conclusion != null}" th:text="${block.conclusion}"></blockquote>
+</section>
+</html>

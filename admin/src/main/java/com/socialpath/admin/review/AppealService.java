@@ -1,6 +1,7 @@
 package com.socialpath.admin.review;
 
 import com.socialpath.admin.log.ActionLog;
+import com.socialpath.admin.review.NotificationStore.Kind;
 import org.bson.Document;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,8 +13,9 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Considering appeals. An appeal is about one decision, but the
- * administrator sees the whole chain it belongs to, and may overturn other
+ * Considering appeals. An appeal is about one decision, which is final once
+ * two appeals have been rejected, each by another administrator. But whoever
+ * considers it sees the whole chain it belongs to, and may overturn other
  * mistaken decisions of it at the same time.
  */
 @Service
@@ -25,9 +27,12 @@ public class AppealService {
     private final DecisionStore decisions;
     private final TaskStore tasks;
     private final SiteData site;
+    private final NotificationStore notifications;
     private final ActionLog log;
 
-    public AppealService(DecisionStore decisions, TaskStore tasks, SiteData site, ActionLog log) {
+    public AppealService(DecisionStore decisions, TaskStore tasks, SiteData site, NotificationStore notifications,
+                         ActionLog log) {
+        this.notifications = notifications;
         this.log = log;
         this.decisions = decisions;
         this.tasks = tasks;
@@ -46,7 +51,7 @@ public class AppealService {
     private AppealView view(DecisionStore.Appeal appeal) {
         List<DecisionView> all = decisions.about(appeal.userLogin());
         DecisionView subject = all.stream().filter(each -> each.id() == appeal.decisionId()).findFirst().orElseThrow();
-        return new AppealView(appeal.id(), site.person(appeal.userLogin()).orElseThrow(), appeal.text(),
+        return new AppealView(appeal.id(), site.person(appeal.userLogin()).orElseThrow(), appeal.instance(), appeal.text(),
                 appeal.createdAt(), subject, appeal.taskId() == null ? List.of() : tasks.reportsOf(appeal.taskId()),
                 all.stream().filter(each -> each != subject).toList());
     }
@@ -78,18 +83,23 @@ public class AppealService {
         String decidedBy = all.stream().filter(each -> each.id() == appeal.decisionId()).findFirst()
                 .map(DecisionView::admin).orElse(null);
         Document entry = new Document("user", appeal.userLogin()).append("appeal", id)
-                .append("decision", appeal.decisionId()).append("decidedBy", decidedBy)
+                .append("decision", appeal.decisionId()).append("decidedBy", decidedBy).append("instance", appeal.instance())
                 .append("text", appeal.text()).append("conclusion", words);
         decisions.close(id, verdict, words);
         if (verdict == Verdict.UPHELD) {
+            notifications.aboutDecision(appeal.userLogin(), Kind.APPEAL_REJECTED, appeal.decisionId());
             log.action(admin, "UPHOLD", entry);
             return;
         }
         List<Long> others = all.stream()
                 .filter(each -> alsoMistaken.contains(each.id()) && each.id() != appeal.decisionId())
-                .filter(each -> !each.mistaken() && !admin.equals(each.admin())).map(DecisionView::id).toList();
+                .filter(each -> !each.mistaken() && !each.isFinal() && !admin.equals(each.admin())).map(DecisionView::id).toList();
         decisions.overturn(appeal.decisionId(), appeal.userLogin(), id);
-        others.forEach(each -> decisions.overturn(each, appeal.userLogin(), id));
+        notifications.aboutDecision(appeal.userLogin(), Kind.APPEAL_ACCEPTED, appeal.decisionId());
+        others.forEach(each -> {
+            decisions.overturn(each, appeal.userLogin(), id);
+            notifications.aboutDecision(appeal.userLogin(), Kind.FOUND_MISTAKEN, each);
+        });
         List<Long> mistaken = Stream.concat(Stream.of(appeal.decisionId()), others.stream()).toList();
         log.action(admin, "OVERTURN", entry.append("alsoMistaken", others)
                 .append("restoredPosts", decisions.restorePosts(mistaken)));
