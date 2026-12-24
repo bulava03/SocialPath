@@ -20,7 +20,8 @@ public class MySqlAccounts {
     private static final String ADMINS_TABLE = "site_admins";
     /** What the site has no business with. */
     private static final Set<String> CLOSED_TO_SITE = Set.of(ADMINS_TABLE, "admin_accounts", "admin_sessions",
-            "review_tasks", "log_outbox", "deleted_publications", "deleted_publication_media");
+            "review_tasks", "log_outbox", "deleted_publications", "deleted_publication_media",
+            "deleted_publication_reactions", "deleted_publication_reaction_totals");
 
     /** What the site passes to the administrators and gets from them, without learning who they are. */
     private static final Map<String, String> SITE_RIGHTS = Map.of(
@@ -67,8 +68,9 @@ public class MySqlAccounts {
                 grant(SITE_RIGHTS.getOrDefault(table, "SELECT, INSERT, UPDATE, DELETE"), table, SITE);
             }
         }
-        // For deleting threads; the procedure works with its author's rights.
+        // Procedures work with their author's rights: these reach deleted posts, which the site does not.
         grant("EXECUTE", "PROCEDURE", "delete_thread", SITE);
+        grant("EXECUTE", "PROCEDURE", "forget_reactions", SITE);
     }
 
     /**

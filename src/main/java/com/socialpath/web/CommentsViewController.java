@@ -13,6 +13,7 @@ import com.socialpath.service.GroupService;
 import com.socialpath.service.ModelAttributesService;
 import com.socialpath.service.ThreadPlace;
 import com.socialpath.service.UserService;
+import com.socialpath.service.ReactionService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,12 +30,13 @@ public class CommentsViewController {
     private final GroupService groupService;
     private final CommentsService commentsService;
     private final ModelAttributesService modelAttributesService;
+    private final ReactionService reactions;
 
     @GetMapping("/loadCommentsUser")
     public String loadCommentsUser(@CurrentUser User me, String login, Long before, Model model) {
         FeedPage feed = commentsService.loadUserFeed(login, before);
 
-        model.addAttribute("publications", feed.posts());
+        model.addAttribute("publications", reactions.addTo(feed.posts(), me.getLogin()));
         model.addAttribute("nextBefore", feed.nextBefore());
         model.addAttribute("author", me);
         model.addAttribute("user", userService.findByLogin(login));
@@ -47,7 +49,7 @@ public class CommentsViewController {
         Group group = groupService.getGroup(groupId);
         FeedPage feed = commentsService.loadGroupFeed(group.getId(), before);
 
-        model.addAttribute("publications", feed.posts());
+        model.addAttribute("publications", reactions.addTo(feed.posts(), me.getLogin()));
         model.addAttribute("nextBefore", feed.nextBefore());
         model.addAttribute("author", me);
         model.addAttribute("group", group);
@@ -93,7 +95,7 @@ public class CommentsViewController {
     public String loadPublication(@CurrentUser User me, Long id, Model model) {
         Publication publication = requirePublication(id);
 
-        model.addAttribute("publications", List.of(commentsService.loadPublication(publication)));
+        model.addAttribute("publications", reactions.addTo(List.of(commentsService.loadPublication(publication)), me.getLogin()));
         model.addAttribute("nextBefore", null);
         model.addAttribute("author", me);
         return placeOf(publication, model) + "/partsOfPages/rightFrame :: posts";
@@ -113,7 +115,7 @@ public class CommentsViewController {
         Publication parent = requirePublication(parentId);
         RepliesPage page = commentsService.loadReplies(parent.getId(), before);
 
-        model.addAttribute("replies", page.replies());
+        model.addAttribute("replies", reactions.addTo(page.replies(), me.getLogin()));
         model.addAttribute("parentId", parent.getId());
         model.addAttribute("hidden", page.hidden());
         model.addAttribute("next", page.next());

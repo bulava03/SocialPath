@@ -2,6 +2,7 @@ package com.socialpath.desktop.ui;
 
 import com.socialpath.desktop.model.Post;
 import com.socialpath.desktop.model.PostPage;
+import com.socialpath.desktop.model.Reactions;
 import com.socialpath.desktop.ui.FeedModel.State;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -62,7 +64,7 @@ class FeedModelTest {
 
     private static Post post(long id) {
         return new Post(id, new Post.Author("anna", "Anna", null), "Text", Instant.EPOCH, List.of(), null, List.of(),
-                0, 0, null);
+                0, 0, null, new Reactions(Map.of(), null, true));
     }
 
     private void answer() {

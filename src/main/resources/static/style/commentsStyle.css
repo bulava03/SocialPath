@@ -164,9 +164,7 @@
 }
 
 /* Line the first button's icon up with the text above it. */
-.comment > .reply-btn,
-.comment > .delete-btn:not(.reply-btn + .delete-btn),
-.comment > .avatar-link ~ .report-btn:not(.reply-btn ~ .report-btn, .delete-btn ~ .report-btn) {
+.comment > .reactions {
     margin-left: -10px;
 }
 

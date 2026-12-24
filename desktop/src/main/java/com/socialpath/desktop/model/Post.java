@@ -15,10 +15,11 @@ import java.util.List;
  * @param hiddenReplies how many more replies there are
  * @param nextReplies how many of them come with the next portion
  * @param repliesBefore where the next portion starts, null for the newest
+ * @param reactions the reactions to it
  */
 public record Post(long id, Author author, String text, Instant createdAt, List<String> media,
                    VideoStatus videoStatus, List<Post> replies, long hiddenReplies, long nextReplies,
-                   Long repliesBefore) {
+                   Long repliesBefore, Reactions reactions) {
 
     /**
      * Who wrote a post.

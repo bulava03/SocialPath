@@ -1,0 +1,46 @@
+<html xmlns:th="http://www.thymeleaf.org">
+  <!-- The reactions to a post or comment (variables: reactions, id, may),
+       replaced as a whole by reactions.js after every change. -->
+  <div class="reactions" th:fragment="bar" th:data-post="${id}">
+    <span class="react" th:if="${reactions.open and may}" th:with="mine=${reactions.mine}">
+      <button type="button" class="react-btn" th:classappend="${mine != null} ? 'chosen'"
+              th:data-react="${mine == null ? 'LIKE' : null}" th:aria-pressed="${mine != null}">
+        <span class="reaction-icon" th:classappend="'reaction-' + ${mine == null ? 'like' : mine.icon}"></span>
+        <span th:text="${mine == null ? 'Like' : mine.label}"></span>
+      </button>
+      <span class="react-choice" role="group" aria-label="Choose a reaction">
+        <button type="button" th:each="kind : ${T(com.socialpath.entity.ReactionKind).values()}" th:data-react="${kind.name()}"
+                th:title="${kind.label}" th:aria-label="|React: ${kind.label}|" th:aria-pressed="${kind == mine}">
+          <span class="reaction-icon" th:classappend="'reaction-' + ${kind.icon}"></span>
+        </button>
+      </span>
+    </span>
+    <button type="button" class="reactions-total" th:if="${reactions.total > 0}" th:disabled="${!reactions.open}"
+            th:title="${reactions.summary + (reactions.open ? '' : '. Who reacted is no longer kept.')}"
+            th:aria-label="|Reactions: ${reactions.summary}|">
+      <span class="reaction-icon" th:each="kind : ${reactions.kinds}" th:classappend="'reaction-' + ${kind.icon}"></span>
+      <span th:text="${#numbers.formatInteger(reactions.total, 1, 'COMMA')}"></span>
+    </button>
+  </div>
+
+  <!-- A portion of the people who have reacted. -->
+  <th:block th:fragment="people">
+    <a class="reaction-person" th:each="person : ${people}" th:href="@{/user/anotherUserPage(anotherUserLogin=${person.login})}">
+      <img class="commentImage" th:src="${person.imageId == null ? '/usericon.png' : '/images/' + person.imageId + '?size=thumb'}" alt="">
+      <span th:text="${person.name}"></span>
+      <span class="reaction-icon" role="img" th:classappend="'reaction-' + ${person.kind.icon}"
+            th:title="${person.kind.label}" th:aria-label="${person.kind.label}"></span>
+    </a>
+    <button type="button" class="replies-more" th:if="${nextBefore != null}" th:data-people-before="${nextBefore}">Show more</button>
+    <p class="report-hint" th:if="${#lists.isEmpty(people)}">Nobody any more.</p>
+  </th:block>
+
+  <!-- The dialog the people are shown in. -->
+  <dialog th:fragment="dialog" id="reactions-dialog" class="report-dialog" aria-labelledby="reactions-title">
+    <h2 id="reactions-title">Reactions</h2>
+    <div id="reactions-people"></div>
+    <div class="report-actions">
+      <button type="button" class="btn btn-ghost" id="reactions-close">Close</button>
+    </div>
+  </dialog>
+</html>

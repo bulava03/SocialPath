@@ -15,6 +15,7 @@ import com.socialpath.service.HandleAvatarService;
 import com.socialpath.service.ModelAttributesService;
 import com.socialpath.service.ProfileService;
 import com.socialpath.service.UserService;
+import com.socialpath.service.ReactionService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -35,13 +36,16 @@ public class UserController {
 
     private final UserService userService;
     private final CommentsService commentsService;
+    private final ReactionService reactions;
     private final ModelAttributesService modelAttributesService;
     private final HandleAvatarService handleAvatarService;
     private final ProfileService profileService;
 
     @GetMapping("/authorisation")
     public String getUserPageFirst(@CurrentUser User user, Model model) {
-        model = modelAttributesService.usersAttributes(model, user, true, commentsService.loadUserFeed(user.getLogin(), null));
+        FeedPage feed = commentsService.loadUserFeed(user.getLogin(), null);
+        reactions.addTo(feed.posts(), user.getLogin());
+        model = modelAttributesService.usersAttributes(model, user, true, feed);
         model.addAttribute("latestActivity", commentsService.latestUserFeedActivity(user.getLogin(), user.getLogin()));
         model = handleAvatarService.handleAvatar(user, model, false);
         model.addAttribute("myUser", user);
@@ -72,7 +76,7 @@ public class UserController {
         model.addAttribute("isAuthor", user.getLogin().equals(login));
         model.addAttribute("friendship", FriendshipStatus.between(myUser, user));
         FeedPage feed = commentsService.loadUserFeed(user.getLogin(), null);
-        model.addAttribute("publications", feed.posts());
+        model.addAttribute("publications", reactions.addTo(feed.posts(), login));
         model.addAttribute("nextBefore", feed.nextBefore());
         model.addAttribute("latestActivity", commentsService.latestUserFeedActivity(user.getLogin(), login));
         model = handleAvatarService.handleAvatar(myUser, model, false);

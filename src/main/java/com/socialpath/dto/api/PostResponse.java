@@ -18,10 +18,11 @@ import java.util.List;
  * @param hiddenReplies how many direct replies are not loaded
  * @param nextReplies how many of those the next portion brings
  * @param repliesBefore where to continue loading replies; null to start from the newest
+ * @param reactions the reactions to it
  */
 public record PostResponse(Long id, Author author, String text, Instant createdAt, List<String> media,
                            String videoStatus, List<PostResponse> replies, long hiddenReplies,
-                           long nextReplies, Long repliesBefore) {
+                           long nextReplies, Long repliesBefore, ReactionsResponse reactions) {
 
     /**
      * The author of a post or comment.
@@ -48,6 +49,7 @@ public record PostResponse(Long id, Author author, String text, Instant createdA
                 post.getPublications().stream().map(PostResponse::from).toList(),
                 post.getHiddenReplies(),
                 post.getNextReplies(),
-                post.getRepliesBefore());
+                post.getRepliesBefore(),
+                ReactionsResponse.from(post.getReactions()));
     }
 }

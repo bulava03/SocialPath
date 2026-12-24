@@ -2,6 +2,8 @@ package com.socialpath.desktop.api;
 
 import com.socialpath.desktop.model.Post;
 import com.socialpath.desktop.model.PostPage;
+import com.socialpath.desktop.model.ReactionKind;
+import com.socialpath.desktop.model.Reactions;
 import com.socialpath.desktop.model.Replies;
 
 import java.nio.file.Path;
@@ -72,6 +74,22 @@ public class PostsApi {
      */
     public void report(long id, String reason, String comment) {
         client.post("/api/posts/" + id + "/reports", Map.of("reason", reason, "comment", comment));
+    }
+
+    /**
+     * Reacts to a post or comment.
+     * @param id the post or comment
+     * @param kind the reaction, instead of any earlier one, or null to take it back
+     * @return the reactions as they are now
+     */
+    public Reactions react(long id, ReactionKind kind) {
+        String path = "/api/posts/" + id + "/reaction";
+        return kind == null ? client.delete(path, Reactions.class)
+                : client.put(path, Map.of("kind", kind.name()), Reactions.class);
+    }
+
+    public Reactions.People reactions(long id, Long before) {
+        return client.get("/api/posts/" + id + "/reactions" + before(before), Reactions.People.class);
     }
 
     public byte[] image(String id, boolean thumbnail) {

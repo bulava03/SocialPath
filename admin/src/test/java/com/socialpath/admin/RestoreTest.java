@@ -99,6 +99,31 @@ class RestoreTest extends DatabaseTest {
     }
 
     @Test
+    void theReactions_ReturnWithTheThread() {
+        jdbc.update("INSERT INTO publication_reactions (publication_id, user_login, kind) "
+                + "VALUES (?, 'bob', 'LIKE'), (?, 'ann', 'WOW'), (?, 'ben', 'SAD')", post, post, reply);
+        jdbc.update("INSERT INTO publication_reaction_totals VALUES (?, 'LOVE', 5)", comment);
+        String reactions = "SELECT * FROM publication_reactions ORDER BY id";
+        List<Map<String, Object>> before = jdbc.queryForList(reactions);
+        long decision = delete(post);
+        assertEquals(0, count("publication_reactions") + count("publication_reaction_totals"));
+        assertTrue(review.restorePost("ann", "alex", decision));
+        assertEquals(before, jdbc.queryForList(reactions));
+        assertEquals(5, jdbc.queryForObject("SELECT total FROM publication_reaction_totals", Integer.class));
+    }
+
+    @Test
+    void theNamesOfThoseWhoReacted_AreForgotten_WhileThePostIsKeptAside() {
+        jdbc.update("INSERT INTO publication_reactions (publication_id, user_login, kind) "
+                + "VALUES (?, 'bob', 'LIKE'), (?, 'ann', 'LIKE')", post, post);
+        long decision = delete(post);
+        jdbc.update("CALL forget_reactions(NOW(6))");
+        assertEquals(0, count("deleted_publication_reactions"));
+        assertTrue(review.restorePost("ann", "alex", decision));
+        assertEquals(2, jdbc.queryForObject("SELECT total FROM publication_reaction_totals", Integer.class));
+    }
+
+    @Test
     void aRestoredThread_IsExactlyAsItWas() {
         List<Map<String, Object>> before = jdbc.queryForList(ALL);
         List<Map<String, Object>> media = jdbc.queryForList(MEDIA);

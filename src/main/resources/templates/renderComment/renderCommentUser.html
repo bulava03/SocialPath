@@ -11,6 +11,9 @@
       <div class="commentText" th:text="${comment.text}"></div>
       <div class="commentMedia" th:insert="~{renderComment/media :: media(comment=${comment})}"></div>
 
+      <th:block th:with="reactions=${comment.reactions}, id=${comment.id}, may=true">
+        <div th:replace="~{renderComment/reactions :: bar}"></div>
+      </th:block>
       <button class="reply-btn" th:attr="onclick='makeVisible(\'' + ${comment.id} + '\')'">Reply</button>
       <button class="delete-btn" th:if="${comment.authorLogin == author.login || author.login == user.login}" th:attr="onclick='submitRemoveComment(\'' + ${comment.id} + '\')'">Delete</button>
 

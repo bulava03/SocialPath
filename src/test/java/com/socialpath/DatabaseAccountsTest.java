@@ -66,8 +66,11 @@ class DatabaseAccountsTest extends MigrationTest {
         site.update("INSERT INTO publications (author_login, text, created_at) VALUES ('anna', 'Hi', NOW(6))");
         site.update("INSERT INTO reports (kind, publication_id, user_login, reporter_login, reason, created_at) "
                 + "SELECT 'PUBLICATION', id, 'anna', 'anna', 'SPAM', NOW(6) FROM publications");
+        site.update("INSERT INTO publication_reactions (publication_id, user_login, kind) "
+                + "SELECT id, 'anna', 'LIKE' FROM publications");
+        site.update("CALL forget_reactions(NOW(6))");
         site.update("CALL delete_thread((SELECT id FROM publications))");
-        refused(site, "SELECT * FROM site_admins", "SELECT * FROM admin_accounts", "SELECT * FROM admin_sessions",
+        refused(site, "SELECT * FROM deleted_publication_reactions", "SELECT * FROM site_admins", "SELECT * FROM admin_accounts", "SELECT * FROM admin_sessions",
                 "SELECT * FROM log_outbox", "SELECT * FROM review_tasks", "SELECT * FROM deleted_publications", "CALL restore_thread(1)", "SELECT task_id FROM reports",
                 "SELECT admin_login FROM decisions", "UPDATE decisions SET lifted_at = NOW(6)", "DELETE FROM decisions",
                 "SELECT assignee_login FROM appeals", "UPDATE appeals SET status = 'OVERTURNED'",
