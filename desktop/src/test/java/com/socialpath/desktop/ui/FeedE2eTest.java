@@ -1,5 +1,6 @@
 package com.socialpath.desktop.ui;
 
+import com.socialpath.desktop.model.ReactionKind;
 import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +35,30 @@ class FeedE2eTest extends EndToEndTest {
         program.doesNotSee("First reply");
         program.post("First post").click("Delete");
         program.sees("No posts yet.");
+    }
+
+    @Test
+    void aPost_IsReactedTo_AndTellsWhoHas() {
+        Someone bob = someone();
+        long id = bob.posts().publish(null, "Good news", List.of()).id();
+        Someone anna = someone();
+        Program program = program(anna);
+        program.type("Search...", bob.name());
+        program.click("Search");
+        program.open(bob.name());
+
+        Part post = program.post("Good news");
+        post.click("Like");
+        post.click("Reactions: Like: 1");
+        post.sees(anna.name());
+        assertEquals(ReactionKind.LIKE, anna.posts().post(id).reactions().mine());
+
+        post.use(ReactionsBar.class, bar -> bar.react(ReactionKind.WOW));
+        post.sees("Wow");
+        assertEquals(1, bob.posts().post(id).reactions().total());
+        post.click("Wow");
+        post.sees("Like");
+        assertEquals(0, bob.posts().post(id).reactions().total());
     }
 
     @Test

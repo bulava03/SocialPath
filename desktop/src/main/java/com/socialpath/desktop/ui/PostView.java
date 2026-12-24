@@ -33,6 +33,7 @@ class PostView extends HBox {
     private Composer reply;
     private Button reportButton;
     private ReportForm report;
+    private ReactionPeople people;
     private VideoStatus videoStatus;
 
     /**
@@ -108,7 +109,8 @@ class PostView extends HBox {
     }
 
     private HBox actions() {
-        HBox actions = new HBox(4, Ui.button("Reply", "quiet", this::toggleReply));
+        HBox actions = new HBox(4, new ReactionsBar(feed.session(), post.id(), post.reactions(), this::togglePeople,
+                error -> message.error(error == null ? "" : error)), Ui.button("Reply", "quiet", this::toggleReply));
         if (feed.canDelete().test(post)) {
             Button delete = Ui.button("Delete", "quiet", this::delete);
             delete.getStyleClass().add("delete");
@@ -121,6 +123,18 @@ class PostView extends HBox {
         // In line with the text above, as the first button's own padding would shift it.
         actions.setTranslateX(-10);
         return actions;
+    }
+
+    private void togglePeople() {
+        if (people == null) {
+            people = new ReactionPeople(feed, post.id());
+            underMessage(people);
+            return;
+        }
+        Ui.show(people, !people.isVisible());
+        if (people.isVisible()) {
+            people.reload();
+        }
     }
 
     private void toggleReport() {

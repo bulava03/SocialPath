@@ -516,6 +516,50 @@
     -fx-text-fill: -sp-danger;
 }
 
+/* The icons of reactions have the color of the text beside them. */
+.reaction-icon {
+    -fx-fill: transparent;
+    -fx-stroke: -sp-text-muted;
+    -fx-stroke-width: 2;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.button.quiet.react.chosen {
+    -fx-background-color: -sp-brand-soft;
+    -fx-text-fill: -sp-brand-active;
+}
+
+.button.quiet.chosen .reaction-icon,
+.button.quiet:hover .reaction-icon,
+.button.quiet.reaction:focused .reaction-icon,
+.reaction-of-person .reaction-icon {
+    -fx-stroke: -sp-brand-active;
+}
+
+.context-menu.reaction-choice {
+    -fx-background-color: -sp-surface-solid;
+    -fx-background-radius: 22px;
+    -fx-border-radius: 22px;
+    -fx-padding: 4px 6px;
+}
+
+.reaction-choice .reaction-choice-item,
+.reaction-choice .reaction-choice-item:focused {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.button.quiet.reaction {
+    -fx-padding: 8px;
+    -fx-background-radius: 18px;
+}
+
+.button.quiet.reaction:hover,
+.button.quiet.reaction.chosen {
+    -fx-background-color: -sp-brand-soft;
+}
+
 .button.replies-more {
     -fx-text-fill: -sp-brand;
 }
