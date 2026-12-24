@@ -11,6 +11,7 @@ import com.socialpath.security.CurrentUser;
 import com.socialpath.service.CommentsService;
 import com.socialpath.service.GroupService;
 import com.socialpath.service.UserService;
+import com.socialpath.service.ReactionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,23 +30,25 @@ public class FeedApiController {
     private final UserService userService;
     private final GroupService groupService;
     private final CommentsService commentsService;
+    private final ReactionService reactions;
 
     /**
      * A portion of the posts on a user's page.
+     * @param me the signed-in user
      * @param login the page owner
      * @param before continue below this post id; absent for the newest posts
      * @return the posts with their first replies
      */
     @GetMapping("/users/{login}/posts")
-    public PostPage userPosts(@PathVariable String login, @RequestParam(required = false) Long before) {
+    public PostPage userPosts(@CurrentUser User me, @PathVariable String login, @RequestParam(required = false) Long before) {
         FeedPage feed = commentsService.loadUserFeed(requireUser(login).getLogin(), before);
-        return PostPage.of(feed.posts(), feed.nextBefore());
+        return PostPage.of(reactions.addTo(feed.posts(), me.getLogin()), feed.nextBefore());
     }
 
     @GetMapping("/groups/{groupId}/posts")
-    public PostPage groupPosts(@PathVariable String groupId, @RequestParam(required = false) Long before) {
+    public PostPage groupPosts(@CurrentUser User me, @PathVariable String groupId, @RequestParam(required = false) Long before) {
         FeedPage feed = commentsService.loadGroupFeed(groupService.getGroup(groupId).getId(), before);
-        return PostPage.of(feed.posts(), feed.nextBefore());
+        return PostPage.of(reactions.addTo(feed.posts(), me.getLogin()), feed.nextBefore());
     }
 
     /**
@@ -68,16 +71,19 @@ public class FeedApiController {
 
     /**
      * A portion of the direct replies to a post or comment.
+     * @param me the signed-in user
      * @param id the post or comment
      * @param before continue below this reply id; absent for the newest replies
      * @return the replies, their own replies only counted
      */
     @GetMapping("/posts/{id}/replies")
-    public RepliesResponse replies(@PathVariable Long id, @RequestParam(required = false) Long before) {
+    public RepliesResponse replies(@CurrentUser User me, @PathVariable Long id, @RequestParam(required = false) Long before) {
         if (commentsService.findById(id) == null) {
             throw new ResourceNotFoundException("Post not found");
         }
-        return RepliesResponse.from(commentsService.loadReplies(id, before));
+        RepliesPage page = commentsService.loadReplies(id, before);
+        reactions.addTo(page.replies(), me.getLogin());
+        return RepliesResponse.from(page);
     }
 
     private User requireUser(String login) {

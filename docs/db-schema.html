@@ -3,7 +3,7 @@
      keys are in T; relations are the link(...) calls below it (the table with
      the foreign key first). `npm run db-schema` in e2e/ renders it to PNG. -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="db-schema.css"></head>
-<body><div id="c" style="height:884px"><svg id="s" width="1360" height="884"></svg>
+<body><div id="c" style="height:1040px"><svg id="s" width="1360" height="1040"></svg>
 <div id="legend"></div></div>
 <script>
 const T={
@@ -21,6 +21,8 @@ const T={
  social_groups:{x:380,y:540,cols:[["id","PK"],["owner_login","FK"],["name"],["category, custom_category"],["description, website"],["image_id"],["created_at"]]},
  publications:{x:720,y:540,cols:[["id","PK"],["author_login","FK"],["group_id","FK"],["parent_id","FK"],["root_id","FK"],["text"],["created_at"]],note:"posts and comments"},
  publication_media:{x:1060,y:540,cols:[["publication_id","PK FK"],["media_order","PK"],["file_id"]]},
+ publication_reactions:{x:1060,y:690,cols:[["id","PK"],["publication_id","FK UK"],["user_login","FK UK"],["kind"]],note:"user_login refers to users"},
+ publication_reaction_totals:{x:720,y:850,cols:[["publication_id","PK FK"],["kind","PK"],["total"]]},
 };
 </script>
 <script src="db-schema.js"></script>
@@ -43,7 +45,9 @@ link([[760,b.publications.t],[760,505],[610,505],[610,b.users.b]],"zeroMany","on
 {const y=Y("publications","parent_id"),yb=b.publications.b+30;link([[b.publications.r,y],[1015,y],[1015,yb],[930,yb],[930,b.publications.b]],"zeroMany","zeroOne")}
 {const y=Y("publications","root_id"),yb=b.publications.b+30;link([[b.publications.l,y],[690,y],[690,yb],[770,yb],[770,b.publications.b]],"zeroMany","zeroOne")}
 {const y=Y("publication_media","publication_id");link([[b.publication_media.l,y],[b.publications.r,y]],"zeroMany","one")}
-lab(1025,b.publications.b+34,"replies");
+{const y=Y("publication_reactions","publication_id"),y2=Y("publications","author_login");link([[b.publication_reactions.l,y],[1037,y],[1037,y2],[b.publications.r,y2]],"zeroMany","one")}
+link([[900,b.publication_reaction_totals.t],[900,b.publications.b]],"zeroMany","one");
+lab(960,b.publications.b+46,"replies");
 lab(780,b.publications.b+34,"post of the thread");
 legend();
 </script></body></html>

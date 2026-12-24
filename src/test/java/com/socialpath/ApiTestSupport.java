@@ -26,6 +26,7 @@ import com.socialpath.service.NotificationService;
 import com.socialpath.service.PhoneVerificationService;
 import com.socialpath.service.ProfileService;
 import com.socialpath.service.RegistrationService;
+import com.socialpath.service.ReactionService;
 import com.socialpath.service.ReportService;
 import com.socialpath.service.SearchService;
 import com.socialpath.service.SessionService;
@@ -72,6 +73,7 @@ abstract class ApiTestSupport {
     protected CommentsService commentsService;
     protected SearchService searchService;
     protected GroupService groupService;
+    protected ReactionService reactions;
     protected ReportService reports;
     protected DecisionService decisions;
     protected NotificationService notifications;
@@ -99,6 +101,8 @@ abstract class ApiTestSupport {
         commentsService = mock(CommentsService.class);
         searchService = mock(SearchService.class);
         groupService = mock(GroupService.class);
+        reactions = mock(ReactionService.class);
+        when(reactions.addTo(any(), any())).thenAnswer(call -> call.getArgument(0));
         reports = mock(ReportService.class);
         decisions = mock(DecisionService.class);
         notifications = mock(NotificationService.class);
@@ -135,6 +139,7 @@ abstract class ApiTestSupport {
         context.registerBean(DemoSmsGateway.class, () -> new DemoSmsGateway(true));
         context.registerBean(MailInbox.class, () -> new MailInbox(null));
         context.registerBean(LocalValidatorFactoryBean.class);
+        context.registerBean(ReactionService.class, () -> reactions);
         context.registerBean(ReportService.class, () -> reports);
         context.registerBean(DecisionService.class, () -> decisions);
         context.registerBean(NotificationService.class, () -> notifications);

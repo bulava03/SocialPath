@@ -63,6 +63,11 @@ yourself. A theme chosen in one version is there in the other.
   at a time as you scroll, each with its 10 newest replies; older replies
   and replies to replies open with a button. When someone else publishes
   a post, the page offers to show it without a reload.
+- **Reactions** — Like, Love, Haha, Wow and Sad under every post and comment,
+  one from a person, which can be changed or taken back; in a group only
+  members react. The number opens the list of people. Who reacted is kept for
+  a year after the post; then only the numbers stay and the post takes no
+  more reactions. The icons follow the colors of the theme.
 - **Media** — avatars in any common format, HEIC and AVIF included, are
   cropped to a square and stored in two sizes. Videos in formats browsers
   can't play (MOV, AVI, MKV, …) are converted to MP4 by ffmpeg in a
@@ -107,6 +112,7 @@ Configuration comes from environment variables:
 | `SUPERADMIN_PASSWORD` | none | Compose only: password of the superadmin's program, at least 16 characters |
 | `MEDIA_DIR` | `./media` | Uploaded files (a Docker volume in compose) |
 | `JWT_SECRET` | dev-only value | Key for signing session tokens; set your own outside local use |
+| `REACTIONS_NAMES_KEPT` | `P1Y` | How long after a post the names of those who reacted to it are kept |
 | `SESSION_TIMEOUT` | `7d` | How long an unused session lives |
 | `SMS_DEMO_INBOX` | `true` in compose | Turns on the demo phone page |
 | `MAIL_*` | Mailpit | SMTP settings for a real mailbox (see `application.properties`) |
@@ -149,6 +155,8 @@ carries a fresh token in the `X-Auth-Token` header.
 | `GET .../posts/latest` | The newest post by someone else |
 | `POST /api/posts`, `GET`, `DELETE /api/posts/{id}` | Publish (with photos or a video), read and delete |
 | `GET`, `POST /api/posts/{id}/replies` | A portion of the replies; reply |
+| `PUT`, `DELETE /api/posts/{id}/reaction` | React with `{"kind"}`: `LIKE`, `LOVE`, `LAUGH`, `WOW` or `SAD`; take the reaction back |
+| `GET /api/posts/{id}/reactions` | Who has reacted, 50 at a time |
 | `POST /api/groups`, `GET`, `POST /api/groups/{id}` | Create, read and edit a group |
 | `PUT`, `DELETE /api/groups/{id}/membership` | Join and leave |
 | `GET /api/groups/{id}/members`, `DELETE /members/{login}` | Members |
@@ -240,7 +248,7 @@ SUPERADMIN_PASSWORD=<16 characters or more> docker compose up --build
   other decisions and appeals are closed as final. Only the block itself can
   be appealed against. If it is lifted, the posts and the appeals come back.
 - **Restoring** — a post deleted by an administrator is kept aside, with its
-  replies and files, for six months (`DELETED_POSTS_KEPT`). It comes back
+  replies, files and reactions, for six months (`DELETED_POSTS_KEPT`). It comes back
   exactly as it was when an appeal is satisfied, or when an administrator
   notices the mistake. After that it is deleted for good, unless an appeal is
   still open; only the text stays while the decision can be appealed against.
@@ -294,6 +302,9 @@ Hibernate never changes it (`ddl-auto=none`).
   several accounts but confirmed by only one: a generated column holds it
   while it is confirmed (`NULL` otherwise) and has a unique key.
   `phone_codes` and `email_links` keep the pending code or link as a hash.
+- **`publication_reactions`** — one row for a person and a post, for a year;
+  then `forget_reactions` leaves only the numbers in
+  **`publication_reaction_totals`**.
 - **`user_themes`** — one row per user: the chosen theme by name and the
   settings of their own one. Kept out of `users`, which is loaded for every
   author and friend on a page, while only the viewer's theme is needed.
@@ -308,7 +319,8 @@ Hibernate never changes it (`ddl-auto=none`).
   task per post or user.
 - **`decisions`**, **`appeals`** — deleted posts and blocks, each with up to
   two appeals; **`notifications`** tell users about them. `users.ban` is the end of the longest block still in force.
-- **`deleted_publications`**, **`deleted_publication_media`** — posts that can
+- **`deleted_publications`**, **`deleted_publication_media`** and the same for
+  reactions — posts that can
   still be restored. Stored procedures move a whole thread there and back, so
   the site's own queries don't have to know about deleted posts. The site
   doesn't serve files listed in `deleted_files`.

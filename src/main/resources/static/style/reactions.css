@@ -1,0 +1,205 @@
+/* Reactions to posts and comments (renderComment/reactions.html). */
+
+.reactions,
+.react {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.react-btn,
+.reactions-total {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 27px;
+    margin: 6px 4px 0 0;
+    padding: 4px 10px;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+/* Drawn in the text's colour, so they follow the theme like the icons of the
+   neighbouring buttons. */
+.reaction-icon {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    background-color: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+}
+
+.reaction-like {
+    --icon: var(--icon-like);
+}
+
+.reaction-love {
+    --icon: var(--icon-love);
+}
+
+.reaction-laugh {
+    --icon: var(--icon-laugh);
+}
+
+.reaction-wow {
+    --icon: var(--icon-wow);
+}
+
+.reaction-sad {
+    --icon: var(--icon-sad);
+}
+
+.react-btn.chosen {
+    background-color: var(--brand-soft);
+    color: var(--brand-active);
+}
+
+.react-btn:hover,
+.reactions-total:not(:disabled):hover {
+    background-color: var(--brand-pastel);
+    color: var(--brand-pastel-ink);
+}
+
+.reactions-total:disabled {
+    cursor: default;
+}
+
+/* The choice opens above the button under the pointer or on keyboard focus.
+   Its padding covers the gap, so the pointer can cross it. */
+.react-choice {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    z-index: 3;
+    display: flex;
+    gap: 2px;
+    padding: 5px 7px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-pill);
+    background: var(--surface-solid);
+    color: var(--text-muted);
+    box-shadow: var(--shadow);
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.12s, visibility 0.12s;
+}
+
+.react-choice::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: 8px;
+}
+
+.react.open .react-choice,
+.react:has(:focus-visible) .react-choice {
+    visibility: visible;
+    opacity: 1;
+}
+
+/* At once: a quick Tab must not pass by while it is still fading in. */
+.react:has(:focus-visible) .react-choice {
+    transition: none;
+}
+
+@media (hover: hover) {
+    .react:hover .react-choice {
+        visibility: visible;
+        opacity: 1;
+        transition-delay: 0.25s;
+    }
+}
+
+.react-choice button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 0.12s, color 0.12s;
+}
+
+.react-choice button[aria-pressed="true"] {
+    background-color: var(--brand-soft);
+    color: var(--brand-active);
+}
+
+.react-choice button:hover,
+.react-choice button:focus-visible {
+    background-color: var(--brand-pastel);
+    color: var(--brand-pastel-ink);
+}
+
+.react-choice .reaction-icon {
+    width: 20px;
+    height: 20px;
+}
+
+/* ---------- who has reacted ---------- */
+
+#reactions-dialog {
+    background: var(--surface-solid);
+}
+
+#reactions-title {
+    margin: 0 0 10px;
+    font-size: 20px;
+}
+
+#reactions-people {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.reaction-person {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 4px;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.reaction-person:hover {
+    background-color: var(--surface-sunken);
+}
+
+.reaction-person .commentImage {
+    width: 34px;
+    height: 34px;
+}
+
+.reaction-person .reaction-icon {
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    color: var(--brand-active);
+}
+
+#reactions-people .replies-more {
+    margin-left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .react-choice,
+    .react-choice button {
+        transition: none;
+    }
+}

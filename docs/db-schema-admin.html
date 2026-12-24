@@ -17,7 +17,7 @@ const T={
  log_outbox:{x:40,y:400,lone:1,cols:[["id","PK"],["event_id","UK"],["journal, action, actor"],["happened_at, details"]],note:"log on its way to MongoDB"},
  notifications:{x:40,y:770,cols:[["id","PK"],["user_login","FK"],["decision_id, report_id","FK"],["kind"],["created_at, read_at"]],note:"under the bell on the site"},
  deleted_files:{x:40,y:610,lone:1,cols:[["file_id","PK"],["expired"]],note:"hidden by the site, removed once expired"},
- deleted_publications:{x:720,y:630,cols:[["id","PK"],["decision_id","FK"],["author_login","FK"],["group_id, parent_id, root_id"],["text, created_at"]],note:"kept to be restored"},
+ deleted_publications:{x:720,y:630,cols:[["id","PK"],["decision_id","FK"],["author_login","FK"],["group_id, parent_id, root_id"],["text, created_at"]],note:"kept with media and reactions"},
  deleted_publication_media:{x:380,y:630,cols:[["publication_id","PK FK"],["media_order","PK"],["file_id"]]},
 };
 </script>

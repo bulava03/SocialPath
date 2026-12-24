@@ -8,6 +8,7 @@ import com.socialpath.dto.response.*;
 import com.socialpath.security.CurrentUser;
 import com.socialpath.service.HandleAvatarService;
 import com.socialpath.service.*;
+import com.socialpath.service.ReactionService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +22,7 @@ public class SearchResultController {
     private final GroupService groupService;
     private final UserService userService;
     private final CommentsService commentsService;
+    private final ReactionService reactions;
     private final SearchService searchService;
     private final HandleAvatarService handleAvatarService;
 
@@ -51,7 +53,7 @@ public class SearchResultController {
         model.addAttribute("groupOwner", userService.findByLogin(group.getOwner()));
         model.addAttribute("author", user);
         FeedPage feed = commentsService.loadGroupFeed(group.getId(), null);
-        model.addAttribute("publications", feed.posts());
+        model.addAttribute("publications", reactions.addTo(feed.posts(), user.getLogin()));
         model.addAttribute("nextBefore", feed.nextBefore());
         model.addAttribute("latestActivity", commentsService.latestGroupFeedActivity(group.getId(), user.getLogin()));
         model = handleAvatarService.handleAvatar(user, model, false);
